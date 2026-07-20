@@ -1,0 +1,200 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">x64</Platform>
+    <ProjectGuid>{C4C072FC-D2C1-4973-94A0-08F12D9355EF}</ProjectGuid>
+    <OutputType>Library</OutputType>
+    <AppDesignerFolder>Properties</AppDesignerFolder>
+    <RootNamespace>DLSv2</RootNamespace>
+    <AssemblyName>DLS</AssemblyName>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <FileAlignment>512</FileAlignment>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|x64' ">
+    <PlatformTarget>x64</PlatformTarget>
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <OutputPath>bin\Debug\</OutputPath>
+    <DefineConstants>DEBUG;TRACE</DefineConstants>
+    <LangVersion>latest</LangVersion>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|x64' ">
+    <PlatformTarget>x64</PlatformTarget>
+    <DebugType>pdbonly</DebugType>
+    <Optimize>true</Optimize>
+    <OutputPath>bin\Release\</OutputPath>
+    <DefineConstants>TRACE</DefineConstants>
+    <LangVersion>latest</LangVersion>
+    <ErrorReport>prompt</ErrorReport>
+    <WarningLevel>4</WarningLevel>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Microsoft.CSharp" />
+    <Reference Include="RagePluginHook">
+      <HintPath>F:\Téléchargement\RagePluginHook.dll</HintPath>
+    </Reference>
+    <Reference Include="RAGENativeUI">
+      <HintPath>E:\SteamLibrary\steamapps\common\Grand Theft Auto V\RAGENativeUI.dll</HintPath>
+    </Reference>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Xml" />
+  </ItemGroup>
+  <ItemGroup>
+    <AppDesigner Include="Properties\" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="UI\**\*.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="UI\**\*.gif">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="XML\*.xml">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="--A{00000200}.cs" />
+    <Compile Include="--A{00001200}.cs" />
+    <Compile Include="--A{00001240}.cs" />
+    <Compile Include="--F{00001000}.cs" />
+    <Compile Include="--F{00001200}.2.cs" />
+    <Compile Include="--F{00001200}.cs" />
+    <Compile Include="--F{00049000}.cs" />
+    <Compile Include="--F{09248000}.cs" />
+    <Compile Include="Conditions\AccelerationCondition.cs" />
+    <Compile Include="Conditions\AnimEventCondition.cs" />
+    <Compile Include="Conditions\AtTrafficLightCondition.cs" />
+    <Compile Include="Conditions\AudioControlGroupCondition.cs" />
+    <Compile Include="Conditions\AudioModeCondition.cs" />
+    <Compile Include="Conditions\BaseHealthCondition.cs" />
+    <Compile Include="Conditions\BodyHealthCondition.cs" />
+    <Compile Include="Conditions\BrakingCondition.cs" />
+    <Compile Include="Conditions\BumperDamageCondition.cs" />
+    <Compile Include="Conditions\DoorsCondition.cs" />
+    <Compile Include="Conditions\DriverCondition.cs" />
+    <Compile Include="Conditions\EngineHealthCondition.cs" />
+    <Compile Include="Conditions\EngineStateCondition.cs" />
+    <Compile Include="Conditions\ExtraCondition.cs" />
+    <Compile Include="Conditions\GasTankHealthCondition.cs" />
+    <Compile Include="Conditions\HeadlightDamageCondition.cs" />
+    <Compile Include="Conditions\IndicatorLightsCondition.cs" />
+    <Compile Include="Conditions\LightControlGroupCondition.cs" />
+    <Compile Include="Conditions\LightEmissiveCondition.cs" />
+    <Compile Include="Conditions\LightModeCondition.cs" />
+    <Compile Include="Conditions\LiveryCondition.cs" />
+    <Compile Include="Conditions\NodeFlagsCondition.cs" />
+    <Compile Include="Conditions\OccupantsCondition.cs" />
+    <Compile Include="Conditions\OnRoadCondition.cs" />
+    <Compile Include="Conditions\PassengersCondition.cs" />
+    <Compile Include="Conditions\RandomCondition.cs" />
+    <Compile Include="Conditions\RecordingCondition.cs" />
+    <Compile Include="Conditions\RoadDirectionCondition.cs" />
+    <Compile Include="Conditions\RoadHeadingOffsetCondition.cs" />
+    <Compile Include="Conditions\RoadLaneIndexCondition.cs" />
+    <Compile Include="Conditions\RoadLanePositionCondition.cs" />
+    <Compile Include="Conditions\RoadLanesCondition.cs" />
+    <Compile Include="Conditions\RoadLanesLeftCondition.cs" />
+    <Compile Include="Conditions\RoadLanesRightCondition.cs" />
+    <Compile Include="Conditions\RoadMedianCondition.cs" />
+    <Compile Include="Conditions\RoadPositionCondition.cs" />
+    <Compile Include="Conditions\RoadPosMinMaxCondition.cs" />
+    <Compile Include="Conditions\RoadShoulderCondition.cs" />
+    <Compile Include="Conditions\SeatsCondition.cs" />
+    <Compile Include="Conditions\SequenceBeatCondition.cs" />
+    <Compile Include="Conditions\SpeedCondition.cs" />
+    <Compile Include="Conditions\TimeCondition.cs" />
+    <Compile Include="Conditions\TowingCondition.cs" />
+    <Compile Include="Conditions\TrailerCondition.cs" />
+    <Compile Include="Conditions\VehicleOwnerCondition.cs" />
+    <Compile Include="Conditions\WeatherCondition.cs" />
+    <Compile Include="Core\AllCondition.cs" />
+    <Compile Include="Core\Animation.cs" />
+    <Compile Include="Core\AnyCondition.cs" />
+    <Compile Include="Core\AudioControlGroup.cs" />
+    <Compile Include="Core\AudioControlGroupInstance.cs" />
+    <Compile Include="Core\AudioMode.cs" />
+    <Compile Include="Core\AudioModeInstance.cs" />
+    <Compile Include="Core\AudioModeSelection.cs" />
+    <Compile Include="Core\AudioSettings.cs" />
+    <Compile Include="Core\BaseCondition.cs" />
+    <Compile Include="Core\BaseControlGroup.cs" />
+    <Compile Include="Core\BaseControlGroupInstance.cs" />
+    <Compile Include="Core\BaseMode.cs" />
+    <Compile Include="Core\BaseModeInstance.cs" />
+    <Compile Include="Core\BaseModeSelection.cs" />
+    <Compile Include="Core\CoronaEntry.cs" />
+    <Compile Include="Core\DLSModel.cs" />
+    <Compile Include="Core\Extra.cs" />
+    <Compile Include="Core\GlobalCondition.cs" />
+    <Compile Include="Core\GroupConditions.cs" />
+    <Compile Include="Core\InstanceCondition.cs" />
+    <Compile Include="Core\LightControlGroup.cs" />
+    <Compile Include="Core\LightControlGroupInstance.cs" />
+    <Compile Include="Core\LightDetailEntry.cs" />
+    <Compile Include="Core\LightMode.cs" />
+    <Compile Include="Core\LightModeInstance.cs" />
+    <Compile Include="Core\LightModeSelection.cs" />
+    <Compile Include="Core\ManagedVehicle.cs" />
+    <Compile Include="Core\ModKit.cs" />
+    <Compile Include="Core\PaintJob.cs" />
+    <Compile Include="Core\SequenceItem.cs" />
+    <Compile Include="Core\Sequencer.cs" />
+    <Compile Include="Core\SequencerWrapper.cs" />
+    <Compile Include="Core\SirenApply.cs" />
+    <Compile Include="Core\SirenEntry.cs" />
+    <Compile Include="Core\SirenSetting.cs" />
+    <Compile Include="Core\Sound.cs" />
+    <Compile Include="Core\TextureHash.cs" />
+    <Compile Include="Core\ValueItem.cs" />
+    <Compile Include="Core\VehicleCondition.2.cs" />
+    <Compile Include="Core\VehicleCondition.cs" />
+    <Compile Include="Core\VehicleMinMaxCondition.cs" />
+    <Compile Include="Core\Yield.cs" />
+    <Compile Include="Entrypoint.cs" />
+    <Compile Include="Microsoft\CodeAnalysis\EmbeddedAttribute.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
+    <Compile Include="System\Runtime\CompilerServices\RefSafetyRulesAttribute.cs" />
+    <Compile Include="Threads\AiManager.cs" />
+    <Compile Include="Threads\ControlsInput.cs" />
+    <Compile Include="Threads\ControlsManager.cs" />
+    <Compile Include="Threads\PlayerManager.cs" />
+    <Compile Include="Threads\VehicleManager.cs" />
+    <Compile Include="UI\DlsControllerHud.cs" />
+    <Compile Include="Utils\Animations.cs" />
+    <Compile Include="Utils\Audio.cs" />
+    <Compile Include="Utils\CachedGameTime.cs" />
+    <Compile Include="Utils\DLSExtensions.cs" />
+    <Compile Include="Utils\Emissives.cs" />
+    <Compile Include="Utils\ExtraRepairPatch.cs" />
+    <Compile Include="Utils\Indicators.cs" />
+    <Compile Include="Utils\INIExtensions.cs" />
+    <Compile Include="Utils\Loaders.cs" />
+    <Compile Include="Utils\Log.cs" />
+    <Compile Include="Utils\LogExtensions.cs" />
+    <Compile Include="Utils\LogLevel.cs" />
+    <Compile Include="Utils\Memory.cs" />
+    <Compile Include="Utils\Modkits.cs" />
+    <Compile Include="Utils\ModKitType.cs" />
+    <Compile Include="Utils\NodeProperties.cs" />
+    <Compile Include="Utils\Paint.cs" />
+    <Compile Include="Utils\RoadPosition.cs" />
+    <Compile Include="Utils\Settings.cs" />
+    <Compile Include="Utils\SirenInstance.cs" />
+    <Compile Include="Utils\SirenSounds.cs" />
+    <Compile Include="Utils\SyncManager.cs" />
+    <Compile Include="Utils\VehicleNatives.cs" />
+    <Compile Include="Utils\VehicleOwner.cs" />
+    <Compile Include="Utils\Wheels.cs" />
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>
