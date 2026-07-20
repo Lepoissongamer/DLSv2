@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using DLSv2.Threads;
+using DLSv2.UI;
 using DLSv2.Utils;
 using Rage;
 
@@ -552,10 +553,12 @@ namespace DLSv2.Core
 			{
 				this.LightsOn = false;
 				this.ApplyLightModes(new List<LightMode>());
+				DlsControllerHud.InvalidateState(this);
 				return;
 			}
 			this.LightsOn = true;
 			this.ApplyLightModes(modes);
+			DlsControllerHud.InvalidateState(this);
 		}
 
 		// Token: 0x0600015B RID: 347 RVA: 0x0000A778 File Offset: 0x00008978
@@ -615,6 +618,7 @@ namespace DLSv2.Core
 			{
 				this.SirenOn = false;
 				this.Vehicle.IsSirenSilent = true;
+				DlsControllerHud.InvalidateState(this);
 				return;
 			}
 			this.SirenOn = true;
@@ -625,6 +629,7 @@ namespace DLSv2.Core
 				this.AudioModes[audioMode.Name].Enabled = true;
 				this.PlayMode(audioMode);
 			}
+			DlsControllerHud.InvalidateState(this);
 		}
 
 		// Token: 0x0600015C RID: 348 RVA: 0x0000AB9C File Offset: 0x00008D9C

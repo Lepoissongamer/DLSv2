@@ -1,7 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Runtime.CompilerServices;
-using Microsoft.CSharp.RuntimeBinder;
 using Rage;
 using Rage.Native;
 
@@ -500,32 +498,14 @@ namespace DLSv2.Utils
 		// Token: 0x0600006F RID: 111 RVA: 0x00004AAC File Offset: 0x00002CAC
 		public static bool GetNodeProperties(Vector3 coords, out int density, out NodeProperties properties)
 		{
-			density = 0;
-			properties = default(NodeProperties);
 			ValueTuple<int, NodeProperties> cachedValue;
 			if (!RoadPosition.cachedNodeProperties.TryGetValue(coords, out cachedValue))
 			{
-				if (RoadPosition.__o__128.__p__1 == null)
-				{
-					RoadPosition.__o__128.__p__1 = CallSite<Func<CallSite, object, bool>>.Create(Binder.Convert(CSharpBinderFlags.None, typeof(bool), typeof(RoadPosition)));
-				}
-				Func<CallSite, object, bool> target = RoadPosition.__o__128.__p__1.Target;
-				CallSite __p__ = RoadPosition.__o__128.__p__1;
-				if (RoadPosition.__o__128.__p__0 == null)
-				{
-					RoadPosition.__o__128.__p__0 = CallSite<__F_00001200<CallSite, object, Vector3, int, int, object>>.Create(Binder.InvokeMember(CSharpBinderFlags.None, "GET_VEHICLE_NODE_PROPERTIES", new Type[] { typeof(bool) }, typeof(RoadPosition), new CSharpArgumentInfo[]
-					{
-						CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.UseCompileTimeType, null),
-						CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.UseCompileTimeType, null),
-						CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.UseCompileTimeType | CSharpArgumentInfoFlags.IsOut, null),
-						CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.UseCompileTimeType | CSharpArgumentInfoFlags.IsOut, null)
-					}));
-				}
-				int iNodeProperties = 0;
-				bool flag = target(__p__, RoadPosition.__o__128.__p__0.Target(RoadPosition.__o__128.__p__0, NativeFunction.Natives, coords, ref density, ref iNodeProperties));
+				int iNodeProperties;
+				bool result = NativeFunction.Natives.GET_VEHICLE_NODE_PROPERTIES<bool>(coords, out density, out iNodeProperties);
 				properties = (NodeProperties)iNodeProperties;
 				RoadPosition.cachedNodeProperties.Add(coords, new ValueTuple<int, NodeProperties>(density, properties));
-				return flag;
+				return result;
 			}
 			density = cachedValue.Item1;
 			properties = cachedValue.Item2;
@@ -548,26 +528,7 @@ namespace DLSv2.Utils
 		// Token: 0x06000072 RID: 114 RVA: 0x00004BE4 File Offset: 0x00002DE4
 		public static bool GetNearestNode(Vector3 coords, RoadPosition.NodeFlags searchMode, out Vector3 nodePosition, out float nodeHeading)
 		{
-			nodePosition = default(Vector3);
-			nodeHeading = 0f;
-			if (RoadPosition.__o__131.__p__1 == null)
-			{
-				RoadPosition.__o__131.__p__1 = CallSite<Func<CallSite, object, bool>>.Create(Binder.Convert(CSharpBinderFlags.None, typeof(bool), typeof(RoadPosition)));
-			}
-			Func<CallSite, object, bool> target = RoadPosition.__o__131.__p__1.Target;
-			CallSite __p__ = RoadPosition.__o__131.__p__1;
-			if (RoadPosition.__o__131.__p__0 == null)
-			{
-				RoadPosition.__o__131.__p__0 = CallSite<__F_00001200<CallSite, object, Vector3, Vector3, float, int, object>>.Create(Binder.InvokeMember(CSharpBinderFlags.None, "GET_CLOSEST_VEHICLE_NODE_WITH_HEADING", new Type[] { typeof(bool) }, typeof(RoadPosition), new CSharpArgumentInfo[]
-				{
-					CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.UseCompileTimeType, null),
-					CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.UseCompileTimeType, null),
-					CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.UseCompileTimeType | CSharpArgumentInfoFlags.IsOut, null),
-					CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.UseCompileTimeType | CSharpArgumentInfoFlags.IsOut, null),
-					CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.UseCompileTimeType, null)
-				}));
-			}
-			return target(__p__, RoadPosition.__o__131.__p__0.Target(RoadPosition.__o__131.__p__0, NativeFunction.Natives, coords, ref nodePosition, ref nodeHeading, (int)searchMode));
+			return NativeFunction.Natives.GET_CLOSEST_VEHICLE_NODE_WITH_HEADING<bool>(coords, out nodePosition, out nodeHeading, (int)searchMode);
 		}
 
 		// Token: 0x06000073 RID: 115 RVA: 0x00004CC0 File Offset: 0x00002EC0
@@ -579,110 +540,25 @@ namespace DLSv2.Utils
 		// Token: 0x06000074 RID: 116 RVA: 0x00004CD8 File Offset: 0x00002ED8
 		public static bool GetNearestNode(Vector3 coords, RoadPosition.NodeFlags searchMode, int N, out Vector3 nodePosition, out float nodeHeading, out int numLanes, float zMeasureMult = 3f)
 		{
-			nodePosition = default(Vector3);
-			nodeHeading = 0f;
-			numLanes = 0;
-			if (RoadPosition.__o__133.__p__1 == null)
-			{
-				RoadPosition.__o__133.__p__1 = CallSite<Func<CallSite, object, bool>>.Create(Binder.Convert(CSharpBinderFlags.None, typeof(bool), typeof(RoadPosition)));
-			}
-			Func<CallSite, object, bool> target = RoadPosition.__o__133.__p__1.Target;
-			CallSite __p__ = RoadPosition.__o__133.__p__1;
-			if (RoadPosition.__o__133.__p__0 == null)
-			{
-				RoadPosition.__o__133.__p__0 = CallSite<__F_00049000<CallSite, object, Vector3, int, Vector3, float, int, int, float, float, object>>.Create(Binder.InvokeMember(CSharpBinderFlags.None, "GET_NTH_CLOSEST_VEHICLE_NODE_WITH_HEADING", new Type[] { typeof(bool) }, typeof(RoadPosition), new CSharpArgumentInfo[]
-				{
-					CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.UseCompileTimeType, null),
-					CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.UseCompileTimeType, null),
-					CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.UseCompileTimeType, null),
-					CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.UseCompileTimeType | CSharpArgumentInfoFlags.IsOut, null),
-					CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.UseCompileTimeType | CSharpArgumentInfoFlags.IsOut, null),
-					CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.UseCompileTimeType | CSharpArgumentInfoFlags.IsOut, null),
-					CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.UseCompileTimeType, null),
-					CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.UseCompileTimeType, null),
-					CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.UseCompileTimeType | CSharpArgumentInfoFlags.Constant, null)
-				}));
-			}
-			return target(__p__, RoadPosition.__o__133.__p__0.Target(RoadPosition.__o__133.__p__0, NativeFunction.Natives, coords, N, ref nodePosition, ref nodeHeading, ref numLanes, (int)searchMode, zMeasureMult, 0f));
+			return NativeFunction.Natives.GET_NTH_CLOSEST_VEHICLE_NODE_WITH_HEADING<bool>(coords, N, out nodePosition, out nodeHeading, out numLanes, (int)searchMode, zMeasureMult, 0f);
 		}
 
 		// Token: 0x06000075 RID: 117 RVA: 0x00004DEC File Offset: 0x00002FEC
 		public static bool GetRoadSegment(Vector3 coords, float minLength, int minLanes, bool ignoreDisabledNodes, out Vector3 nodePosA, out Vector3 nodePosB, out int lanesBtoA, out int lanesAtoB, out float medianWidth)
 		{
-			nodePosA = default(Vector3);
-			nodePosB = default(Vector3);
-			lanesBtoA = 0;
-			lanesAtoB = 0;
-			medianWidth = 0f;
-			if (RoadPosition.__o__134.__p__1 == null)
-			{
-				RoadPosition.__o__134.__p__1 = CallSite<Func<CallSite, object, bool>>.Create(Binder.Convert(CSharpBinderFlags.None, typeof(bool), typeof(RoadPosition)));
-			}
-			Func<CallSite, object, bool> target = RoadPosition.__o__134.__p__1.Target;
-			CallSite __p__ = RoadPosition.__o__134.__p__1;
-			if (RoadPosition.__o__134.__p__0 == null)
-			{
-				RoadPosition.__o__134.__p__0 = CallSite<__F_09248000<CallSite, object, Vector3, float, int, Vector3, Vector3, int, int, float, bool, object>>.Create(Binder.InvokeMember(CSharpBinderFlags.None, "GET_CLOSEST_ROAD", new Type[] { typeof(bool) }, typeof(RoadPosition), new CSharpArgumentInfo[]
-				{
-					CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.UseCompileTimeType, null),
-					CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.UseCompileTimeType, null),
-					CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.UseCompileTimeType, null),
-					CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.UseCompileTimeType, null),
-					CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.UseCompileTimeType | CSharpArgumentInfoFlags.IsOut, null),
-					CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.UseCompileTimeType | CSharpArgumentInfoFlags.IsOut, null),
-					CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.UseCompileTimeType | CSharpArgumentInfoFlags.IsOut, null),
-					CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.UseCompileTimeType | CSharpArgumentInfoFlags.IsOut, null),
-					CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.UseCompileTimeType | CSharpArgumentInfoFlags.IsOut, null),
-					CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.UseCompileTimeType, null)
-				}));
-			}
-			return target(__p__, RoadPosition.__o__134.__p__0.Target(RoadPosition.__o__134.__p__0, NativeFunction.Natives, coords, minLength, minLanes, ref nodePosA, ref nodePosB, ref lanesBtoA, ref lanesAtoB, ref medianWidth, ignoreDisabledNodes));
+			return NativeFunction.Natives.GET_CLOSEST_ROAD<bool>(coords, minLength, minLanes, out nodePosA, out nodePosB, out lanesBtoA, out lanesAtoB, out medianWidth, ignoreDisabledNodes);
 		}
 
 		// Token: 0x06000076 RID: 118 RVA: 0x00004F0C File Offset: 0x0000310C
 		public static bool GetPositionBySideOfRoad(Vector3 nodePos, RoadPosition.RoadSideDirection direction, out Vector3 roadSidePos)
 		{
-			roadSidePos = default(Vector3);
-			if (RoadPosition.__o__135.__p__1 == null)
-			{
-				RoadPosition.__o__135.__p__1 = CallSite<Func<CallSite, object, bool>>.Create(Binder.Convert(CSharpBinderFlags.None, typeof(bool), typeof(RoadPosition)));
-			}
-			Func<CallSite, object, bool> target = RoadPosition.__o__135.__p__1.Target;
-			CallSite __p__ = RoadPosition.__o__135.__p__1;
-			if (RoadPosition.__o__135.__p__0 == null)
-			{
-				RoadPosition.__o__135.__p__0 = CallSite<__F_00001000<CallSite, object, Vector3, int, Vector3, object>>.Create(Binder.InvokeMember(CSharpBinderFlags.None, "GET_POSITION_BY_SIDE_OF_ROAD", new Type[] { typeof(bool) }, typeof(RoadPosition), new CSharpArgumentInfo[]
-				{
-					CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.UseCompileTimeType, null),
-					CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.UseCompileTimeType, null),
-					CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.UseCompileTimeType, null),
-					CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.UseCompileTimeType | CSharpArgumentInfoFlags.IsOut, null)
-				}));
-			}
-			return target(__p__, RoadPosition.__o__135.__p__0.Target(RoadPosition.__o__135.__p__0, NativeFunction.Natives, nodePos, (int)direction, ref roadSidePos));
+			return NativeFunction.Natives.GET_POSITION_BY_SIDE_OF_ROAD<bool>(nodePos, (int)direction, out roadSidePos);
 		}
 
 		// Token: 0x06000077 RID: 119 RVA: 0x00004FDC File Offset: 0x000031DC
 		public static bool GetRoadBoundary(Vector3 nodePos, float nodeHeading, out Vector3 roadBoundaryPos)
 		{
-			roadBoundaryPos = default(Vector3);
-			if (RoadPosition.__o__136.__p__1 == null)
-			{
-				RoadPosition.__o__136.__p__1 = CallSite<Func<CallSite, object, bool>>.Create(Binder.Convert(CSharpBinderFlags.None, typeof(bool), typeof(RoadPosition)));
-			}
-			Func<CallSite, object, bool> target = RoadPosition.__o__136.__p__1.Target;
-			CallSite __p__ = RoadPosition.__o__136.__p__1;
-			if (RoadPosition.__o__136.__p__0 == null)
-			{
-				RoadPosition.__o__136.__p__0 = CallSite<__F_00001000<CallSite, object, Vector3, float, Vector3, object>>.Create(Binder.InvokeMember(CSharpBinderFlags.None, "GET_ROAD_BOUNDARY_USING_HEADING", new Type[] { typeof(bool) }, typeof(RoadPosition), new CSharpArgumentInfo[]
-				{
-					CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.UseCompileTimeType, null),
-					CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.UseCompileTimeType, null),
-					CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.UseCompileTimeType, null),
-					CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.UseCompileTimeType | CSharpArgumentInfoFlags.IsOut, null)
-				}));
-			}
-			return target(__p__, RoadPosition.__o__136.__p__0.Target(RoadPosition.__o__136.__p__0, NativeFunction.Natives, nodePos, nodeHeading, ref roadBoundaryPos));
+			return NativeFunction.Natives.GET_ROAD_BOUNDARY_USING_HEADING<bool>(nodePos, nodeHeading, out roadBoundaryPos);
 		}
 
 		// Token: 0x0400004D RID: 77
@@ -831,41 +707,5 @@ namespace DLSv2.Utils
 			// Token: 0x040001E5 RID: 485
 			EITHER = -1
 		}
-		private static class __o__128
-		{
-			public static CallSite<__F_00001200<CallSite, object, Vector3, int, int, object>> __p__0;
-			public static CallSite<Func<CallSite, object, bool>> __p__1;
-		}
-
-		private static class __o__131
-		{
-			public static CallSite<__F_00001200<CallSite, object, Vector3, Vector3, float, int, object>> __p__0;
-			public static CallSite<Func<CallSite, object, bool>> __p__1;
-		}
-
-		private static class __o__133
-		{
-			public static CallSite<__F_00049000<CallSite, object, Vector3, int, Vector3, float, int, int, float, float, object>> __p__0;
-			public static CallSite<Func<CallSite, object, bool>> __p__1;
-		}
-
-		private static class __o__134
-		{
-			public static CallSite<__F_09248000<CallSite, object, Vector3, float, int, Vector3, Vector3, int, int, float, bool, object>> __p__0;
-			public static CallSite<Func<CallSite, object, bool>> __p__1;
-		}
-
-		private static class __o__135
-		{
-			public static CallSite<__F_00001000<CallSite, object, Vector3, int, Vector3, object>> __p__0;
-			public static CallSite<Func<CallSite, object, bool>> __p__1;
-		}
-
-		private static class __o__136
-		{
-			public static CallSite<__F_00001000<CallSite, object, Vector3, float, Vector3, object>> __p__0;
-			public static CallSite<Func<CallSite, object, bool>> __p__1;
-		}
-
 	}
 }

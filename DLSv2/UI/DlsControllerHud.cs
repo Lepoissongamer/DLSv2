@@ -36,6 +36,8 @@ namespace DLSv2.UI
 		private const float DefaultHudScale = 0.55f;
 		private const float MinHudScale = 0.25f;
 		private const float MaxHudScale = 1.25f;
+		private const int ScreenSizeRefreshInterval = 1000;
+		private const int HeadlightRefreshInterval = 100;
 		private static readonly string[] AvailableHudUis = new string[]
 		{
 			"UI_OldDLS",
@@ -69,7 +71,12 @@ namespace DLSv2.UI
 		private static bool mouseDragging;
 		private static bool mouseScaling;
 		private static bool savePending;
+		private static volatile bool stateDirty = true;
+		private static bool headlightControlledByMode;
 		private static int saveCooldown;
+		private static int lastScreenSizeRefresh;
+		private static int lastHeadlightRefresh;
+		private static int cachedNativeHeadlightIntensity;
 		private static int screenWidth = 1920;
 		private static int screenHeight = 1080;
 		private static float hudX = -1f;
@@ -81,6 +88,8 @@ namespace DLSv2.UI
 		private static Keys toggleKey = Keys.Oemcomma;
 		private static KeyModifier toggleModifier = KeyModifier.Control;
 		private static string selectedHudUi = DefaultHudUi;
+		private static ManagedVehicle lastStateVehicle;
+		private static VehicleIndicatorLightsStatus lastIndicatorStatus;
 		private static MenuPool editMenuPool;
 		private static UIMenu editMenu;
 		private static UIMenu positionMenu;
@@ -90,6 +99,9 @@ namespace DLSv2.UI
 		private static HudState currentState = new HudState();
 		private static Dictionary<string, Texture> textures = new Dictionary<string, Texture>(StringComparer.OrdinalIgnoreCase);
 		private static Dictionary<string, List<Texture>> animatedTextures = new Dictionary<string, List<Texture>>(StringComparer.OrdinalIgnoreCase);
+		private static readonly Dictionary<string, HudTextureCache> textureCaches = new Dictionary<string, HudTextureCache>(StringComparer.OrdinalIgnoreCase);
+		private static SapphireTextureSet sapphireTextureSet;
+		private static SapphireLayout sapphireLayout;
 
 		[DllImport("user32.dll")]
 		private static extern short GetAsyncKeyState(int vKey);
@@ -113,23 +125,48 @@ namespace DLSv2.UI
 				{
 					currentState.Visible = false;
 				}
+				stateDirty = true;
+				if (vehicle == null || !vehicle.Vehicle)
+				{
+					lastStateVehicle = null;
+				}
 				return;
 			}
 
 			EnsureTexturesLoaded();
 			ProcessPlacementInput();
 
-			List<string> activeAudio = GetActiveAudioNames(vehicle);
-			List<string> activeLights = GetActiveLightNames(vehicle);
+			if (!ReferenceEquals(lastStateVehicle, vehicle))
+			{
+				lastStateVehicle = vehicle;
+				lastIndicatorStatus = vehicle.IndStatus;
+				stateDirty = true;
+			}
+			else if (lastIndicatorStatus != vehicle.IndStatus)
+			{
+				lastIndicatorStatus = vehicle.IndStatus;
+				stateDirty = true;
+			}
+
+			if (!stateDirty)
+			{
+				RefreshHeadlightState(vehicle);
+				return;
+			}
+
+			HashSet<string> activeAudio = GetActiveAudioNames(vehicle);
+			HashSet<string> activeLights = GetActiveLightNames(vehicle);
 			bool hornOn = ContainsAny(activeAudio, "HORN", "AIRHORN", "AIR HORN", "AH");
 			SirenDisplay sirenDisplay = GetSirenDisplay(activeAudio, vehicle, vehicle.SirenOn, hornOn);
+			bool controlledHeadlight;
+			int headlightIntensity = GetHeadlightIntensity(vehicle, activeLights, out controlledHeadlight);
 
 			HudState state = new HudState
 			{
 				Visible = true,
 				Siren = sirenDisplay,
 				LightStage = GetLightStage(vehicle, activeLights),
-				HeadlightIntensity = GetHeadlightIntensity(vehicle, activeLights),
+				HeadlightIntensity = headlightIntensity,
 				TrafficAdvisor = GetTrafficAdvisorState(vehicle, activeLights),
 				HornOn = hornOn,
 				ManualOn = ContainsAny(activeAudio, "MAN", "MANUAL") && !ContainsAny(activeAudio, "COMMAND"),
@@ -141,13 +178,23 @@ namespace DLSv2.UI
 				BlackoutOn = ContainsAny(activeLights, "BLKT", "BLACKOUT", "BLACK OUT"),
 				GrilleOn = ContainsAny(activeLights, "GRILLE", "GRILL"),
 				WigWagOn = ContainsAny(activeLights, "WIGWAG", "WIG WAG", "WIG", "WAG"),
-				LeftAlleyOn = activeLights.Any(IsLeftAlleyName),
-				RightAlleyOn = activeLights.Any(IsRightAlleyName)
+				LeftAlleyOn = ContainsMatchingName(activeLights, IsLeftAlleyName),
+				RightAlleyOn = ContainsMatchingName(activeLights, IsRightAlleyName)
 			};
 
 			lock (SyncRoot)
 			{
 				currentState = state;
+			}
+			headlightControlledByMode = controlledHeadlight;
+			stateDirty = false;
+		}
+
+		internal static void InvalidateState(ManagedVehicle vehicle)
+		{
+			if (vehicle == null || ReferenceEquals(vehicle, lastStateVehicle) || ReferenceEquals(vehicle, ManagedVehicle.ActivePlayerVehicle))
+			{
+				stateDirty = true;
 			}
 		}
 
@@ -182,6 +229,19 @@ namespace DLSv2.UI
 				return;
 			}
 
+			HudTextureCache cachedTextures;
+			if (textureCaches.TryGetValue(selectedHudUi, out cachedTextures))
+			{
+				textures = cachedTextures.Textures;
+				animatedTextures = cachedTextures.AnimatedTextures;
+				sapphireTextureSet = cachedTextures.SapphireTextures;
+				texturesLoaded = true;
+				return;
+			}
+
+			textures = new Dictionary<string, Texture>(StringComparer.OrdinalIgnoreCase);
+			animatedTextures = new Dictionary<string, List<Texture>>(StringComparer.OrdinalIgnoreCase);
+			sapphireTextureSet = null;
 			string root = FindTextureRoot();
 			if (root == null)
 			{
@@ -210,6 +270,10 @@ namespace DLSv2.UI
 					texturesLoaded = textures.ContainsKey("background");
 				}
 				texturesFailed = !texturesLoaded;
+				if (texturesLoaded)
+				{
+					textureCaches[selectedHudUi] = new HudTextureCache(textures, animatedTextures, sapphireTextureSet);
+				}
 				("Loaded DLS legacy HUD textures from " + root).ToLog(texturesLoaded ? LogLevel.INFO : LogLevel.ERROR);
 			}
 			catch (Exception e)
@@ -232,6 +296,98 @@ namespace DLSv2.UI
 				string key = GetTextureKey(root, path);
 				LoadAnimatedGifTexture(key, path);
 			}
+
+			string basePath = CreateSapphireBaseTexture(root);
+			textures["__sapphire_base"] = Game.CreateTextureFromFile(basePath);
+			sapphireTextureSet = CreateSapphireTextureSet();
+		}
+
+		private static string CreateSapphireBaseTexture(string root)
+		{
+			string cacheDirectory = Path.Combine(Path.GetTempPath(), "DLS_Sapphire_Base");
+			Directory.CreateDirectory(cacheDirectory);
+			string outputPath = Path.Combine(cacheDirectory, "base.png");
+
+			using (System.Drawing.Bitmap bitmap = new System.Drawing.Bitmap((int)SapphireTextureWidth, (int)SapphireTextureHeight))
+			using (System.Drawing.Graphics drawing = System.Drawing.Graphics.FromImage(bitmap))
+			{
+				drawing.Clear(System.Drawing.Color.Transparent);
+				DrawSapphireBaseImage(drawing, root, "box.png", 0f, 0f, SapphireTextureWidth, SapphireTextureHeight);
+				DrawSapphireBaseImage(drawing, root, "Master_Off.png", 64f, 220f, 297f, 242f);
+				DrawSapphireBaseImage(drawing, root, "button/LowPwr_Off.png", 88f, 91f, 116f, 88f);
+				DrawSapphireBaseImage(drawing, root, "button/grille_Off.png", 214f, 91f, 116f, 88f);
+				DrawSapphireBaseImage(drawing, root, "button/LeftAlley_off.png", 340f, 91f, 116f, 88f);
+				DrawSapphireBaseImage(drawing, root, "button/TakeDown_off.png", 466f, 91f, 116f, 88f);
+				DrawSapphireBaseImage(drawing, root, "button/RightAlley_Off.png", 592f, 91f, 116f, 88f);
+				DrawSapphireBaseImage(drawing, root, "button/mode1_Off.png", 718f, 91f, 116f, 88f);
+				DrawSapphireBaseImage(drawing, root, "button/mode2_Off.png", 844f, 91f, 116f, 88f);
+				DrawSapphireBaseImage(drawing, root, "button/mode3_Off.png", 970f, 91f, 116f, 88f);
+				DrawSapphireBaseImage(drawing, root, "ta/off.png", 76f, 494f, 401f, 88f);
+				DrawSapphireBaseImage(drawing, root, "button/Left_Arrow_Off.png", 502f, 496f, 165f, 86f);
+				DrawSapphireBaseImage(drawing, root, "button/Right_Arrow_Off.png", 704f, 496f, 165f, 86f);
+				DrawSapphireBaseImage(drawing, root, "button/Flash_Arrow_Off.png", 906f, 496f, 165f, 86f);
+				DrawSapphireBaseImage(drawing, root, "button/Man_Off.png", 742f, 224f, 222f, 105f);
+				DrawSapphireBaseImage(drawing, root, "button/Horn_Off.png", 742f, 337f, 222f, 105f);
+				bitmap.Save(outputPath, System.Drawing.Imaging.ImageFormat.Png);
+			}
+
+			return outputPath;
+		}
+
+		private static void DrawSapphireBaseImage(System.Drawing.Graphics drawing, string root, string relativePath, float x, float y, float width, float height)
+		{
+			string path = Path.Combine(root, relativePath.Replace('/', Path.DirectorySeparatorChar));
+			if (!File.Exists(path))
+			{
+				return;
+			}
+			using (System.Drawing.Image image = System.Drawing.Image.FromFile(path))
+			{
+				drawing.DrawImage(image, x, y, width, height);
+			}
+		}
+
+		private static SapphireTextureSet CreateSapphireTextureSet()
+		{
+			return new SapphireTextureSet
+			{
+				Base = GetTextureReference("__sapphire_base"),
+				MasterOn = GetTextureReference("Master_On"),
+				PowerOn = GetTextureReference("button/Pwr_On"),
+				GrilleOn = GetTextureReference("button/grille_on"),
+				LeftAlleyOn = GetTextureReference("button/LeftAlley_on"),
+				TakedownOn = GetTextureReference("button/TakeDown_On"),
+				RightAlleyOn = GetTextureReference("button/RightAlley_On"),
+				Mode1On = GetTextureReference("button/Mode1_ON"),
+				Mode2On = GetTextureReference("button/Mode2_On"),
+				Mode3On = GetTextureReference("button/Modfe3_On"),
+				SelectHf = GetTextureReference("button/Select_HF"),
+				SelectManual = GetTextureReference("button/Select_MAN"),
+				SelectT1 = GetTextureReference("button/Select_T1"),
+				SelectT2 = GetTextureReference("button/Select_T2"),
+				SelectT3 = GetTextureReference("button/Select_T3"),
+				TaLeft = GetAnimatedTextureReference("ta/ta_left"),
+				TaRight = GetAnimatedTextureReference("ta/ta_right"),
+				TaSplit = GetAnimatedTextureReference("ta/ta_diverge"),
+				TaWarn = GetAnimatedTextureReference("ta/center"),
+				TaLeftOn = GetTextureReference("button/Left_On"),
+				TaRightOn = GetTextureReference("button/Right_On"),
+				TaFlashOn = GetTextureReference("button/Flash_On"),
+				ManualOn = GetTextureReference("button/Man_on"),
+				HornOn = GetTextureReference("button/Horn_On")
+			};
+		}
+
+		private static Texture GetTextureReference(string name)
+		{
+			Texture texture;
+			return textures.TryGetValue(name, out texture) ? texture : null;
+		}
+
+		private static List<Texture> GetAnimatedTextureReference(string name)
+		{
+			List<Texture> frames;
+			return animatedTextures.TryGetValue(name, out frames) ? frames : null;
 		}
 
 		private static string GetTextureKey(string root, string path)
@@ -304,6 +460,13 @@ namespace DLSv2.UI
 
 		private static void UpdateScreenSize()
 		{
+			int now = Environment.TickCount;
+			if (lastScreenSizeRefresh != 0 && unchecked(now - lastScreenSizeRefresh) < ScreenSizeRefreshInterval)
+			{
+				return;
+			}
+			lastScreenSizeRefresh = now;
+
 			try
 			{
 				int width = screenWidth;
@@ -317,6 +480,30 @@ namespace DLSv2.UI
 			}
 			catch
 			{
+			}
+		}
+
+		private static void RefreshHeadlightState(ManagedVehicle vehicle)
+		{
+			if (headlightControlledByMode || vehicle == null || !vehicle.Vehicle)
+			{
+				return;
+			}
+
+			int now = Environment.TickCount;
+			if (lastHeadlightRefresh != 0 && unchecked(now - lastHeadlightRefresh) < HeadlightRefreshInterval)
+			{
+				return;
+			}
+
+			int intensity = ReadVehicleHeadlightIntensity(vehicle);
+			lastHeadlightRefresh = now;
+			cachedNativeHeadlightIntensity = intensity;
+			lock (SyncRoot)
+			{
+				HudState state = currentState;
+				state.HeadlightIntensity = intensity;
+				currentState = state;
 			}
 		}
 
@@ -440,163 +627,124 @@ namespace DLSv2.UI
 
 		private static void DrawSapphireHud(Graphics graphics, HudState state, float x, float y, float width, float height)
 		{
-			DrawLayer(graphics, "box", x, y, width, height);
+			if (sapphireTextureSet == null)
+			{
+				return;
+			}
+			EnsureSapphireLayout(x, y, width, height);
+			DrawCachedTexture(graphics, sapphireTextureSet.Base, sapphireLayout.Base);
 
-			DrawSapphireLayer(graphics, state.LightStage > 0 ? "Master_On" : "Master_Off", x, y, width, height, 64f, 220f, 297f, 242f);
-			DrawSapphireTopButtons(graphics, state, x, y, width, height);
-			DrawSapphireSelector(graphics, state, x, y, width, height);
-			DrawSapphireTa(graphics, state, x, y, width, height);
+			if (state.LightStage > 0)
+			{
+				DrawCachedTexture(graphics, sapphireTextureSet.MasterOn, sapphireLayout.Master);
+			}
+			DrawSapphireTopButtons(graphics, state);
+			DrawSapphireSelector(graphics, state);
+			DrawSapphireTa(graphics, state);
 
-			DrawSapphireLayer(graphics, state.ManualOn ? "button/Man_on" : "button/Man_Off", x, y, width, height, 742f, 224f, 222f, 105f);
-			DrawSapphireLayer(graphics, state.HornOn ? "button/Horn_On" : "button/Horn_Off", x, y, width, height, 742f, 337f, 222f, 105f);
-		}
-
-		private static void DrawSapphireTopButtons(Graphics graphics, HudState state, float x, float y, float width, float height)
-		{
-			const float topY = 91f;
-			const float topButtonWidth = 116f;
-			const float topButtonHeight = 88f;
-			DrawSapphireLayer(graphics, state.BlackoutOn ? "button/Pwr_On" : "button/LowPwr_Off", x, y, width, height, 88f, topY, topButtonWidth, topButtonHeight);
-			DrawSapphireLayer(graphics, state.GrilleOn ? "button/grille_on" : "button/grille_Off", x, y, width, height, 214f, topY, topButtonWidth, topButtonHeight);
-			DrawSapphireLayer(graphics, state.LeftAlleyOn ? "button/LeftAlley_on" : "button/LeftAlley_off", x, y, width, height, 340f, topY, topButtonWidth, topButtonHeight);
-			DrawSapphireLayer(graphics, state.TakedownOn ? "button/TakeDown_On" : "button/TakeDown_off", x, y, width, height, 466f, topY, topButtonWidth, topButtonHeight);
-			DrawSapphireLayer(graphics, state.RightAlleyOn ? "button/RightAlley_On" : "button/RightAlley_Off", x, y, width, height, 592f, topY, topButtonWidth, topButtonHeight);
-			DrawSapphireLayer(graphics, state.LightStage == 1 ? "button/Mode1_ON" : "button/mode1_Off", x, y, width, height, 718f, topY, topButtonWidth, topButtonHeight);
-			DrawSapphireLayer(graphics, state.LightStage == 2 ? "button/Mode2_On" : "button/mode2_Off", x, y, width, height, 844f, topY, topButtonWidth, topButtonHeight);
-			DrawSapphireLayer(graphics, state.LightStage >= 3 ? "button/Modfe3_On" : "button/mode3_Off", x, y, width, height, 970f, topY, topButtonWidth, topButtonHeight);
-		}
-
-		private static void DrawSapphireSelector(Graphics graphics, HudState state, float x, float y, float width, float height)
-		{
-			string selector = "button/Select_HF";
 			if (state.ManualOn)
 			{
-				selector = "button/Select_MAN";
+				DrawCachedTexture(graphics, sapphireTextureSet.ManualOn, sapphireLayout.Manual);
+			}
+			if (state.HornOn)
+			{
+				DrawCachedTexture(graphics, sapphireTextureSet.HornOn, sapphireLayout.Horn);
+			}
+		}
+
+		private static void DrawSapphireTopButtons(Graphics graphics, HudState state)
+		{
+			if (state.BlackoutOn) DrawCachedTexture(graphics, sapphireTextureSet.PowerOn, sapphireLayout.Power);
+			if (state.GrilleOn) DrawCachedTexture(graphics, sapphireTextureSet.GrilleOn, sapphireLayout.Grille);
+			if (state.LeftAlleyOn) DrawCachedTexture(graphics, sapphireTextureSet.LeftAlleyOn, sapphireLayout.LeftAlley);
+			if (state.TakedownOn) DrawCachedTexture(graphics, sapphireTextureSet.TakedownOn, sapphireLayout.Takedown);
+			if (state.RightAlleyOn) DrawCachedTexture(graphics, sapphireTextureSet.RightAlleyOn, sapphireLayout.RightAlley);
+			if (state.LightStage == 1) DrawCachedTexture(graphics, sapphireTextureSet.Mode1On, sapphireLayout.Mode1);
+			if (state.LightStage == 2) DrawCachedTexture(graphics, sapphireTextureSet.Mode2On, sapphireLayout.Mode2);
+			if (state.LightStage >= 3) DrawCachedTexture(graphics, sapphireTextureSet.Mode3On, sapphireLayout.Mode3);
+		}
+
+		private static void DrawSapphireSelector(Graphics graphics, HudState state)
+		{
+			Texture selector = sapphireTextureSet.SelectHf;
+			System.Drawing.RectangleF selectorBounds = sapphireLayout.SelectHf;
+			if (state.ManualOn)
+			{
+				selector = sapphireTextureSet.SelectManual;
+				selectorBounds = sapphireLayout.SelectManual;
 			}
 			else if (state.Siren == SirenDisplay.Wail)
 			{
-				selector = "button/Select_T1";
+				selector = sapphireTextureSet.SelectT1;
+				selectorBounds = sapphireLayout.SelectT1;
 			}
 			else if (state.Siren == SirenDisplay.Yelp)
 			{
-				selector = "button/Select_T2";
+				selector = sapphireTextureSet.SelectT2;
+				selectorBounds = sapphireLayout.SelectT2;
 			}
 			else if (state.Siren == SirenDisplay.Ext1 || state.Siren == SirenDisplay.Ext2)
 			{
-				selector = "button/Select_T3";
+				selector = sapphireTextureSet.SelectT3;
+				selectorBounds = sapphireLayout.SelectT3;
 			}
 
-			DrawSapphireCenteredLayer(graphics, selector, x, y, width, height, 557f, 337f);
+			DrawCachedTexture(graphics, selector, selectorBounds);
 		}
 
-		private static void DrawSapphireTa(Graphics graphics, HudState state, float x, float y, float width, float height)
+		private static void DrawSapphireTa(Graphics graphics, HudState state)
 		{
 			if (state.TrafficAdvisor == TrafficAdvisorState.Left)
 			{
-				DrawSapphireAnimatedLayer(graphics, "ta/ta_left", x, y, width, height, 76f, 494f, 401f, 88f);
+				DrawCachedAnimation(graphics, sapphireTextureSet.TaLeft, sapphireLayout.TaDisplay);
+				DrawCachedTexture(graphics, sapphireTextureSet.TaLeftOn, sapphireLayout.TaLeftButton);
 			}
 			else if (state.TrafficAdvisor == TrafficAdvisorState.Right)
 			{
-				DrawSapphireAnimatedLayer(graphics, "ta/ta_right", x, y, width, height, 76f, 494f, 401f, 88f);
+				DrawCachedAnimation(graphics, sapphireTextureSet.TaRight, sapphireLayout.TaDisplay);
+				DrawCachedTexture(graphics, sapphireTextureSet.TaRightOn, sapphireLayout.TaRightButton);
 			}
 			else if (state.TrafficAdvisor == TrafficAdvisorState.Split)
 			{
-				DrawSapphireAnimatedLayer(graphics, "ta/ta_diverge", x, y, width, height, 76f, 494f, 401f, 88f);
+				DrawCachedAnimation(graphics, sapphireTextureSet.TaSplit, sapphireLayout.TaDisplay);
+				DrawCachedTexture(graphics, sapphireTextureSet.TaLeftOn, sapphireLayout.TaLeftButton);
+				DrawCachedTexture(graphics, sapphireTextureSet.TaRightOn, sapphireLayout.TaRightButton);
 			}
 			else if (state.TrafficAdvisor == TrafficAdvisorState.Warn)
 			{
-				DrawSapphireAnimatedLayer(graphics, "ta/center", x, y, width, height, 76f, 494f, 401f, 88f);
+				DrawCachedAnimation(graphics, sapphireTextureSet.TaWarn, sapphireLayout.TaDisplay);
+				DrawCachedTexture(graphics, sapphireTextureSet.TaFlashOn, sapphireLayout.TaFlashButton);
 			}
-			else
-			{
-				DrawSapphireLayer(graphics, "ta/off", x, y, width, height, 76f, 494f, 401f, 88f);
-			}
-
-			DrawSapphireLayer(graphics, state.TrafficAdvisor == TrafficAdvisorState.Left || state.TrafficAdvisor == TrafficAdvisorState.Split ? "button/Left_On" : "button/Left_Arrow_Off", x, y, width, height, 502f, 496f, 165f, 86f);
-			DrawSapphireLayer(graphics, state.TrafficAdvisor == TrafficAdvisorState.Right || state.TrafficAdvisor == TrafficAdvisorState.Split ? "button/Right_On" : "button/Right_Arrow_Off", x, y, width, height, 704f, 496f, 165f, 86f);
-			DrawSapphireLayer(graphics, state.TrafficAdvisor == TrafficAdvisorState.Warn ? "button/Flash_On" : "button/Flash_Arrow_Off", x, y, width, height, 906f, 496f, 165f, 86f);
 		}
 
-		private static void DrawSapphireLayer(Graphics graphics, string name, float x, float y, float width, float height, float layerX, float layerY, float layerWidth, float layerHeight)
+		private static void DrawCachedTexture(Graphics graphics, Texture texture, System.Drawing.RectangleF bounds)
 		{
-			float scaleX = width / SapphireTextureWidth;
-			float scaleY = height / SapphireTextureHeight;
-			DrawLayer(graphics, name, x + layerX * scaleX, y + layerY * scaleY, layerWidth * scaleX, layerHeight * scaleY);
-		}
-
-		private static void DrawSapphireCenteredLayer(Graphics graphics, string name, float x, float y, float width, float height, float centerX, float centerY)
-		{
-			Texture texture;
-			if (!textures.TryGetValue(name, out texture) || texture == null)
+			if (texture == null)
 			{
 				return;
 			}
+			graphics.DrawTexture(texture, new Vector2(bounds.X, bounds.Y), new Vector2(bounds.Width, bounds.Height), 0f, 0f, 1f, 1f, 0f, new Vector2(0f, 0f));
+		}
 
-			float sourceWidth;
-			float sourceHeight;
-			if (!GetSapphireTextureDimensions(name, out sourceWidth, out sourceHeight))
+		private static void DrawCachedAnimation(Graphics graphics, List<Texture> frames, System.Drawing.RectangleF bounds)
+		{
+			if (frames == null || frames.Count == 0)
 			{
 				return;
 			}
-
-			float scaleX = width / SapphireTextureWidth;
-			float scaleY = height / SapphireTextureHeight;
-			float layerWidth = sourceWidth * scaleX;
-			float layerHeight = sourceHeight * scaleY;
-			graphics.DrawTexture(texture, new Vector2(x + centerX * scaleX - layerWidth / 2f, y + centerY * scaleY - layerHeight / 2f), new Vector2(layerWidth, layerHeight), 0f, 0f, 1f, 1f, 0f, new Vector2(0f, 0f));
-		}
-
-		private static bool GetSapphireTextureDimensions(string name, out float width, out float height)
-		{
-			if (string.Equals(name, "button/Select_HF", StringComparison.OrdinalIgnoreCase))
-			{
-				width = 181f;
-				height = 175f;
-				return true;
-			}
-			if (string.Equals(name, "button/Select_MAN", StringComparison.OrdinalIgnoreCase))
-			{
-				width = 169f;
-				height = 189f;
-				return true;
-			}
-			if (string.Equals(name, "button/Select_T1", StringComparison.OrdinalIgnoreCase))
-			{
-				width = 174f;
-				height = 174f;
-				return true;
-			}
-			if (string.Equals(name, "button/Select_T2", StringComparison.OrdinalIgnoreCase))
-			{
-				width = 182f;
-				height = 174f;
-				return true;
-			}
-			if (string.Equals(name, "button/Select_T3", StringComparison.OrdinalIgnoreCase))
-			{
-				width = 174f;
-				height = 180f;
-				return true;
-			}
-
-			width = 0f;
-			height = 0f;
-			return false;
-		}
-
-		private static void DrawSapphireAnimatedLayer(Graphics graphics, string name, float x, float y, float width, float height, float layerX, float layerY, float layerWidth, float layerHeight)
-		{
-			List<Texture> frames;
-			if (!animatedTextures.TryGetValue(name, out frames) || frames.Count == 0)
-			{
-				DrawSapphireLayer(graphics, name, x, y, width, height, layerX, layerY, layerWidth, layerHeight);
-				return;
-			}
-
 			int frameIndex = ((Environment.TickCount & int.MaxValue) / 120) % frames.Count;
+			DrawCachedTexture(graphics, frames[frameIndex], bounds);
+		}
+
+		private static void EnsureSapphireLayout(float x, float y, float width, float height)
+		{
+			if (sapphireLayout != null && sapphireLayout.Matches(x, y, width, height))
+			{
+				return;
+			}
 			float scaleX = width / SapphireTextureWidth;
 			float scaleY = height / SapphireTextureHeight;
-			graphics.DrawTexture(frames[frameIndex], new Vector2(x + layerX * scaleX, y + layerY * scaleY), new Vector2(layerWidth * scaleX, layerHeight * scaleY), 0f, 0f, 1f, 1f, 0f, new Vector2(0f, 0f));
+			sapphireLayout = new SapphireLayout(x, y, width, height, scaleX, scaleY);
 		}
 
 		private static void EnsurePlacementLoaded()
@@ -888,10 +1036,10 @@ namespace DLSv2.UI
 
 		private static void ReloadTextures()
 		{
-			textures = new Dictionary<string, Texture>(StringComparer.OrdinalIgnoreCase);
-			animatedTextures = new Dictionary<string, List<Texture>>(StringComparer.OrdinalIgnoreCase);
 			texturesLoaded = false;
 			texturesFailed = false;
+			sapphireTextureSet = null;
+			sapphireLayout = null;
 			EnsureTexturesLoaded();
 		}
 
@@ -1081,26 +1229,38 @@ namespace DLSv2.UI
 			File.WriteAllLines(path, lines.ToArray());
 		}
 
-		private static List<string> GetActiveLightNames(ManagedVehicle vehicle)
+		private static HashSet<string> GetActiveLightNames(ManagedVehicle vehicle)
 		{
-			List<string> names = vehicle.LightModes.Values.Where((x) => x.Enabled).Select((x) => x.BaseMode.Name).ToList();
-
-			foreach (LightControlGroupInstance group in vehicle.LightControlGroups.Values.Where((x) => x.Enabled))
+			HashSet<string> names = new HashSet<string>(StringComparer.Ordinal);
+			foreach (LightModeInstance mode in vehicle.LightModes.Values)
 			{
-				string groupName = group.BaseControlGroup.Name;
+				if (mode.Enabled)
+				{
+					names.Add(Normalize(mode.BaseMode.Name));
+				}
+			}
+
+			foreach (LightControlGroupInstance group in vehicle.LightControlGroups.Values)
+			{
+				if (!group.Enabled)
+				{
+					continue;
+				}
+				string groupName = Normalize(group.BaseControlGroup.Name);
 				names.Add(groupName);
 				foreach (int index in group.ActiveIndexes)
 				{
 					if (index >= 0 && index < group.BaseControlGroup.Modes.Count)
 					{
 						LightModeSelection selection = group.BaseControlGroup.Modes[index];
-						names.Add(groupName + " " + index.ToString(System.Globalization.CultureInfo.InvariantCulture));
+						names.Add(groupName + index.ToString(System.Globalization.CultureInfo.InvariantCulture));
 						if (selection.Modes != null)
 						{
 							foreach (string mode in selection.Modes)
 							{
-								names.Add(mode);
-								names.Add(groupName + " " + mode);
+								string normalizedMode = Normalize(mode);
+								names.Add(normalizedMode);
+								names.Add(groupName + normalizedMode);
 							}
 						}
 					}
@@ -1110,26 +1270,38 @@ namespace DLSv2.UI
 			return names;
 		}
 
-		private static List<string> GetActiveAudioNames(ManagedVehicle vehicle)
+		private static HashSet<string> GetActiveAudioNames(ManagedVehicle vehicle)
 		{
-			List<string> names = vehicle.AudioModes.Values.Where((x) => x.Enabled || x.EnabledByTrigger).Select((x) => x.BaseMode.Name).ToList();
-
-			foreach (AudioControlGroupInstance group in vehicle.AudioControlGroups.Values.Where((x) => x.Enabled))
+			HashSet<string> names = new HashSet<string>(StringComparer.Ordinal);
+			foreach (AudioModeInstance mode in vehicle.AudioModes.Values)
 			{
-				string groupName = group.BaseControlGroup.Name;
+				if (mode.Enabled || mode.EnabledByTrigger)
+				{
+					names.Add(Normalize(mode.BaseMode.Name));
+				}
+			}
+
+			foreach (AudioControlGroupInstance group in vehicle.AudioControlGroups.Values)
+			{
+				if (!group.Enabled)
+				{
+					continue;
+				}
+				string groupName = Normalize(group.BaseControlGroup.Name);
 				names.Add(groupName);
 				foreach (int index in group.ActiveIndexes)
 				{
 					if (index >= 0 && index < group.BaseControlGroup.Modes.Count)
 					{
 						AudioModeSelection selection = group.BaseControlGroup.Modes[index];
-						names.Add(groupName + " " + index.ToString(System.Globalization.CultureInfo.InvariantCulture));
+						names.Add(groupName + index.ToString(System.Globalization.CultureInfo.InvariantCulture));
 						if (selection.Modes != null)
 						{
 							foreach (string mode in selection.Modes)
 							{
-								names.Add(mode);
-								names.Add(groupName + " " + mode);
+								string normalizedMode = Normalize(mode);
+								names.Add(normalizedMode);
+								names.Add(groupName + normalizedMode);
 							}
 						}
 					}
@@ -1139,7 +1311,7 @@ namespace DLSv2.UI
 			return names;
 		}
 
-		private static SirenDisplay GetSirenDisplay(List<string> activeAudio, ManagedVehicle vehicle, bool sirenOn, bool hornOn)
+		private static SirenDisplay GetSirenDisplay(HashSet<string> activeAudio, ManagedVehicle vehicle, bool sirenOn, bool hornOn)
 		{
 			SirenDisplay controlGroupDisplay = GetSirenDisplayFromControlGroup(vehicle);
 			if (controlGroupDisplay != SirenDisplay.Off)
@@ -1163,8 +1335,12 @@ namespace DLSv2.UI
 				return SirenDisplay.Off;
 			}
 
-			foreach (AudioControlGroupInstance group in vehicle.AudioControlGroups.Values.Where((x) => x.Enabled))
+			foreach (AudioControlGroupInstance group in vehicle.AudioControlGroups.Values)
 			{
+				if (!group.Enabled)
+				{
+					continue;
+				}
 				if (Normalize(group.BaseControlGroup.Name) != "SIREN")
 				{
 					continue;
@@ -1174,7 +1350,7 @@ namespace DLSv2.UI
 				{
 					if (index >= 0 && index < group.BaseControlGroup.Modes.Count)
 					{
-						SirenDisplay display = GetSirenDisplayFromNames(group.BaseControlGroup.Modes[index].Modes);
+						SirenDisplay display = GetSirenDisplayFromNames(NormalizeNames(group.BaseControlGroup.Modes[index].Modes));
 						if (display != SirenDisplay.Off)
 						{
 							return display;
@@ -1186,7 +1362,7 @@ namespace DLSv2.UI
 			return SirenDisplay.Off;
 		}
 
-		private static SirenDisplay GetSirenDisplayFromNames(IEnumerable<string> names)
+		private static SirenDisplay GetSirenDisplayFromNames(HashSet<string> names)
 		{
 			if (ContainsAny(names, "SIREN4", "SIREN 4", "EXT2", "AUX2"))
 			{
@@ -1208,16 +1384,16 @@ namespace DLSv2.UI
 			return SirenDisplay.Off;
 		}
 
-		private static bool IsTakedownActive(ManagedVehicle vehicle, List<string> activeLights)
+		private static bool IsTakedownActive(ManagedVehicle vehicle, HashSet<string> activeLights)
 		{
 			if (ContainsAny(activeLights, "TAKEDOWN", "TAKE DOWN", "TKD", "TD"))
 			{
 				return true;
 			}
 
-			foreach (LightControlGroupInstance group in vehicle.LightControlGroups.Values.Where((x) => x.Enabled))
+			foreach (LightControlGroupInstance group in vehicle.LightControlGroups.Values)
 			{
-				if (ContainsAny(new string[] { group.BaseControlGroup.Name }, "TAKEDOWN", "TAKE DOWN", "TKD", "TD"))
+				if (group.Enabled && ContainsAny(Normalize(group.BaseControlGroup.Name), "TAKEDOWN", "TAKE DOWN", "TKD", "TD"))
 				{
 					return true;
 				}
@@ -1226,21 +1402,38 @@ namespace DLSv2.UI
 			return false;
 		}
 
-		private static int GetHeadlightIntensity(ManagedVehicle vehicle, List<string> activeLights)
+		private static int GetHeadlightIntensity(ManagedVehicle vehicle, HashSet<string> activeLights, out bool controlledByMode)
 		{
 			if (ContainsAny(activeLights, "INTENSITY3", "INTENSITY 3", "LIGHTINTENSITY3", "LIGHT INTENSITY 3", "HEADLIGHT3", "HEADLIGHT 3", "HIGHBEAM", "HIGH BEAM", "BRIGHT"))
 			{
+				controlledByMode = true;
 				return 3;
 			}
 			if (ContainsAny(activeLights, "INTENSITY2", "INTENSITY 2", "LIGHTINTENSITY2", "LIGHT INTENSITY 2", "HEADLIGHT2", "HEADLIGHT 2", "LOWBEAM", "LOW BEAM"))
 			{
+				controlledByMode = true;
 				return 2;
 			}
 			if (ContainsAny(activeLights, "INTENSITY1", "INTENSITY 1", "LIGHTINTENSITY1", "LIGHT INTENSITY 1", "HEADLIGHT1", "HEADLIGHT 1", "HEADLIGHT", "HEAD LIGHT"))
 			{
+				controlledByMode = true;
 				return 1;
 			}
 
+			controlledByMode = false;
+			int now = Environment.TickCount;
+			if (lastHeadlightRefresh != 0 && unchecked(now - lastHeadlightRefresh) < HeadlightRefreshInterval)
+			{
+				return cachedNativeHeadlightIntensity;
+			}
+
+			cachedNativeHeadlightIntensity = ReadVehicleHeadlightIntensity(vehicle);
+			lastHeadlightRefresh = now;
+			return cachedNativeHeadlightIntensity;
+		}
+
+		private static int ReadVehicleHeadlightIntensity(ManagedVehicle vehicle)
+		{
 			try
 			{
 				bool lightsOn = false;
@@ -1272,7 +1465,7 @@ namespace DLSv2.UI
 			}
 		}
 
-		private static int GetLightStage(ManagedVehicle vehicle, List<string> activeLights)
+		private static int GetLightStage(ManagedVehicle vehicle, HashSet<string> activeLights)
 		{
 			int stageFromGroup = GetStageFromControlGroups(vehicle);
 			if (stageFromGroup > 0)
@@ -1298,8 +1491,12 @@ namespace DLSv2.UI
 
 		private static int GetStageFromControlGroups(ManagedVehicle vehicle)
 		{
-			foreach (LightControlGroupInstance group in vehicle.LightControlGroups.Values.Where((x) => x.Enabled))
+			foreach (LightControlGroupInstance group in vehicle.LightControlGroups.Values)
 			{
+				if (!group.Enabled)
+				{
+					continue;
+				}
 				if (!IsStageControlGroupName(group.BaseControlGroup.Name))
 				{
 					continue;
@@ -1311,7 +1508,7 @@ namespace DLSv2.UI
 					if (index >= 0 && index < group.BaseControlGroup.Modes.Count)
 					{
 						LightModeSelection selection = group.BaseControlGroup.Modes[index];
-						if (selection != null && selection.Modes != null && selection.Modes.Any(IsStageModeName))
+						if (selection != null && selection.Modes != null && ContainsMatchingName(selection.Modes, IsStageModeName))
 						{
 							int stageFromNames = GetStageFromNames(selection.Modes);
 							if (stageFromNames > 0)
@@ -1358,24 +1555,32 @@ namespace DLSv2.UI
 
 		private static int GetStageFromNames(IEnumerable<string> names)
 		{
-			if (ContainsAny(names, "STAGE3", "STAGE 3", "S3", "CODE3", "CODE 3"))
+			HashSet<string> normalizedNames = NormalizeNames(names);
+			if (ContainsAny(normalizedNames, "STAGE3", "STAGE 3", "S3", "CODE3", "CODE 3"))
 			{
 				return 3;
 			}
-			if (ContainsAny(names, "STAGE2", "STAGE 2", "S2", "CODE2", "CODE 2"))
+			if (ContainsAny(normalizedNames, "STAGE2", "STAGE 2", "S2", "CODE2", "CODE 2"))
 			{
 				return 2;
 			}
-			if (ContainsAny(names, "STAGE1", "STAGE 1", "S1", "CODE1", "CODE 1"))
+			if (ContainsAny(normalizedNames, "STAGE1", "STAGE 1", "S1", "CODE1", "CODE 1"))
 			{
 				return 1;
 			}
 			return 0;
 		}
 
-		private static TrafficAdvisorState GetTrafficAdvisorState(ManagedVehicle vehicle, List<string> activeLights)
+		private static TrafficAdvisorState GetTrafficAdvisorState(ManagedVehicle vehicle, HashSet<string> activeLights)
 		{
-			List<string> taNames = activeLights.Where(IsTrafficAdvisorName).ToList();
+			HashSet<string> taNames = new HashSet<string>(StringComparer.Ordinal);
+			foreach (string name in activeLights)
+			{
+				if (IsTrafficAdvisorName(name))
+				{
+					taNames.Add(name);
+				}
+			}
 			if (taNames.Count > 0)
 			{
 				if (ContainsAny(taNames, "WARN", "WARNING"))
@@ -1414,7 +1619,7 @@ namespace DLSv2.UI
 
 		private static bool IsTrafficAdvisorName(string value)
 		{
-			string normalized = Normalize(value);
+			string normalized = value;
 			if (string.IsNullOrEmpty(normalized))
 			{
 				return false;
@@ -1428,24 +1633,24 @@ namespace DLSv2.UI
 
 		private static bool IsLeftAlleyName(string value)
 		{
-			string normalized = Normalize(value);
+			string normalized = value;
 			return normalized == "LA" || normalized == "LAANDRA" || normalized == "LARA" || normalized == "LEFTALLEY" || normalized.Contains("LEFTALLEY");
 		}
 
 		private static bool IsRightAlleyName(string value)
 		{
-			string normalized = Normalize(value);
+			string normalized = value;
 			return normalized == "RA" || normalized == "LAANDRA" || normalized == "LARA" || normalized == "RIGHTALLEY" || normalized.Contains("RIGHTALLEY");
 		}
 
 		private static bool ContainsAny(IEnumerable<string> values, params string[] tokens)
 		{
-			foreach (string value in values)
+			foreach (string token in tokens)
 			{
-				string normalized = Normalize(value);
-				foreach (string token in tokens)
+				string normalizedToken = Normalize(token);
+				foreach (string value in values)
 				{
-					if (normalized.Contains(Normalize(token)))
+					if (value.Contains(normalizedToken))
 					{
 						return true;
 					}
@@ -1455,9 +1660,62 @@ namespace DLSv2.UI
 			return false;
 		}
 
+		private static bool ContainsMatchingName(IEnumerable<string> values, Func<string, bool> predicate)
+		{
+			foreach (string value in values)
+			{
+				if (predicate(value))
+				{
+					return true;
+				}
+			}
+			return false;
+		}
+
+		private static bool ContainsAny(string normalizedValue, params string[] tokens)
+		{
+			foreach (string token in tokens)
+			{
+				string normalizedToken = Normalize(token);
+				if (normalizedValue.Contains(normalizedToken))
+				{
+					return true;
+				}
+			}
+			return false;
+		}
+
+		private static HashSet<string> NormalizeNames(IEnumerable<string> values)
+		{
+			HashSet<string> normalized = new HashSet<string>(StringComparer.Ordinal);
+			if (values == null)
+			{
+				return normalized;
+			}
+			foreach (string value in values)
+			{
+				normalized.Add(Normalize(value));
+			}
+			return normalized;
+		}
+
 		private static string Normalize(string value)
 		{
-			return string.IsNullOrEmpty(value) ? string.Empty : value.Replace("_", string.Empty).Replace("-", string.Empty).Replace(" ", string.Empty).ToUpperInvariant();
+			if (string.IsNullOrEmpty(value))
+			{
+				return string.Empty;
+			}
+			bool needsNormalization = false;
+			for (int i = 0; i < value.Length; i++)
+			{
+				char c = value[i];
+				if (c == '_' || c == '-' || c == ' ' || char.IsLower(c))
+				{
+					needsNormalization = true;
+					break;
+				}
+			}
+			return needsNormalization ? value.Replace("_", string.Empty).Replace("-", string.Empty).Replace(" ", string.Empty).ToUpperInvariant() : value;
 		}
 
 		private static bool IsShiftDown()
@@ -1535,6 +1793,123 @@ namespace DLSv2.UI
 				return 3;
 			}
 			return value;
+		}
+
+		private sealed class SapphireTextureSet
+		{
+			public Texture Base;
+			public Texture MasterOn;
+			public Texture PowerOn;
+			public Texture GrilleOn;
+			public Texture LeftAlleyOn;
+			public Texture TakedownOn;
+			public Texture RightAlleyOn;
+			public Texture Mode1On;
+			public Texture Mode2On;
+			public Texture Mode3On;
+			public Texture SelectHf;
+			public Texture SelectManual;
+			public Texture SelectT1;
+			public Texture SelectT2;
+			public Texture SelectT3;
+			public List<Texture> TaLeft;
+			public List<Texture> TaRight;
+			public List<Texture> TaSplit;
+			public List<Texture> TaWarn;
+			public Texture TaLeftOn;
+			public Texture TaRightOn;
+			public Texture TaFlashOn;
+			public Texture ManualOn;
+			public Texture HornOn;
+		}
+
+		private sealed class HudTextureCache
+		{
+			public readonly Dictionary<string, Texture> Textures;
+			public readonly Dictionary<string, List<Texture>> AnimatedTextures;
+			public readonly SapphireTextureSet SapphireTextures;
+
+			public HudTextureCache(Dictionary<string, Texture> textures, Dictionary<string, List<Texture>> animatedTextures, SapphireTextureSet sapphireTextures)
+			{
+				Textures = textures;
+				AnimatedTextures = animatedTextures;
+				SapphireTextures = sapphireTextures;
+			}
+		}
+
+		private sealed class SapphireLayout
+		{
+			private readonly float x;
+			private readonly float y;
+			private readonly float width;
+			private readonly float height;
+			public readonly System.Drawing.RectangleF Base;
+			public readonly System.Drawing.RectangleF Master;
+			public readonly System.Drawing.RectangleF Power;
+			public readonly System.Drawing.RectangleF Grille;
+			public readonly System.Drawing.RectangleF LeftAlley;
+			public readonly System.Drawing.RectangleF Takedown;
+			public readonly System.Drawing.RectangleF RightAlley;
+			public readonly System.Drawing.RectangleF Mode1;
+			public readonly System.Drawing.RectangleF Mode2;
+			public readonly System.Drawing.RectangleF Mode3;
+			public readonly System.Drawing.RectangleF SelectHf;
+			public readonly System.Drawing.RectangleF SelectManual;
+			public readonly System.Drawing.RectangleF SelectT1;
+			public readonly System.Drawing.RectangleF SelectT2;
+			public readonly System.Drawing.RectangleF SelectT3;
+			public readonly System.Drawing.RectangleF TaDisplay;
+			public readonly System.Drawing.RectangleF TaLeftButton;
+			public readonly System.Drawing.RectangleF TaRightButton;
+			public readonly System.Drawing.RectangleF TaFlashButton;
+			public readonly System.Drawing.RectangleF Manual;
+			public readonly System.Drawing.RectangleF Horn;
+
+			public SapphireLayout(float x, float y, float width, float height, float scaleX, float scaleY)
+			{
+				this.x = x;
+				this.y = y;
+				this.width = width;
+				this.height = height;
+				Base = new System.Drawing.RectangleF(x, y, width, height);
+				Master = CreateRectangle(x, y, scaleX, scaleY, 64f, 220f, 297f, 242f);
+				Power = CreateRectangle(x, y, scaleX, scaleY, 88f, 91f, 116f, 88f);
+				Grille = CreateRectangle(x, y, scaleX, scaleY, 214f, 91f, 116f, 88f);
+				LeftAlley = CreateRectangle(x, y, scaleX, scaleY, 340f, 91f, 116f, 88f);
+				Takedown = CreateRectangle(x, y, scaleX, scaleY, 466f, 91f, 116f, 88f);
+				RightAlley = CreateRectangle(x, y, scaleX, scaleY, 592f, 91f, 116f, 88f);
+				Mode1 = CreateRectangle(x, y, scaleX, scaleY, 718f, 91f, 116f, 88f);
+				Mode2 = CreateRectangle(x, y, scaleX, scaleY, 844f, 91f, 116f, 88f);
+				Mode3 = CreateRectangle(x, y, scaleX, scaleY, 970f, 91f, 116f, 88f);
+				SelectHf = CreateCenteredRectangle(x, y, scaleX, scaleY, 557f, 337f, 181f, 175f);
+				SelectManual = CreateCenteredRectangle(x, y, scaleX, scaleY, 557f, 337f, 169f, 189f);
+				SelectT1 = CreateCenteredRectangle(x, y, scaleX, scaleY, 557f, 337f, 174f, 174f);
+				SelectT2 = CreateCenteredRectangle(x, y, scaleX, scaleY, 557f, 337f, 182f, 174f);
+				SelectT3 = CreateCenteredRectangle(x, y, scaleX, scaleY, 557f, 337f, 174f, 180f);
+				TaDisplay = CreateRectangle(x, y, scaleX, scaleY, 76f, 494f, 401f, 88f);
+				TaLeftButton = CreateRectangle(x, y, scaleX, scaleY, 502f, 496f, 165f, 86f);
+				TaRightButton = CreateRectangle(x, y, scaleX, scaleY, 704f, 496f, 165f, 86f);
+				TaFlashButton = CreateRectangle(x, y, scaleX, scaleY, 906f, 496f, 165f, 86f);
+				Manual = CreateRectangle(x, y, scaleX, scaleY, 742f, 224f, 222f, 105f);
+				Horn = CreateRectangle(x, y, scaleX, scaleY, 742f, 337f, 222f, 105f);
+			}
+
+			public bool Matches(float candidateX, float candidateY, float candidateWidth, float candidateHeight)
+			{
+				return x == candidateX && y == candidateY && width == candidateWidth && height == candidateHeight;
+			}
+
+			private static System.Drawing.RectangleF CreateRectangle(float x, float y, float scaleX, float scaleY, float layerX, float layerY, float layerWidth, float layerHeight)
+			{
+				return new System.Drawing.RectangleF(x + layerX * scaleX, y + layerY * scaleY, layerWidth * scaleX, layerHeight * scaleY);
+			}
+
+			private static System.Drawing.RectangleF CreateCenteredRectangle(float x, float y, float scaleX, float scaleY, float centerX, float centerY, float sourceWidth, float sourceHeight)
+			{
+				float scaledWidth = sourceWidth * scaleX;
+				float scaledHeight = sourceHeight * scaleY;
+				return new System.Drawing.RectangleF(x + centerX * scaleX - scaledWidth / 2f, y + centerY * scaleY - scaledHeight / 2f, scaledWidth, scaledHeight);
+			}
 		}
 
 		private struct HudState

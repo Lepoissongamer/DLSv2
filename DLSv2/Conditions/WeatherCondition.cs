@@ -1,8 +1,6 @@
 using System;
-using System.Runtime.CompilerServices;
 using System.Xml.Serialization;
 using DLSv2.Core;
-using Microsoft.CSharp.RuntimeBinder;
 using Rage;
 using Rage.Native;
 
@@ -60,26 +58,11 @@ namespace DLSv2.Conditions
 		// Token: 0x060002A8 RID: 680 RVA: 0x0000D450 File Offset: 0x0000B650
 		private bool IsWeather(string weather)
 		{
-			if (WeatherCondition.__o__11.__p__0 == null)
-			{
-				WeatherCondition.__o__11.__p__0 = CallSite<__A_00001240<CallSite, object, uint, uint, float>>.Create(Binder.InvokeMember(CSharpBinderFlags.ResultDiscarded, "GET_CURR_WEATHER_STATE", null, typeof(WeatherCondition), new CSharpArgumentInfo[]
-				{
-					CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.UseCompileTimeType, null),
-					CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.UseCompileTimeType | CSharpArgumentInfoFlags.IsOut, null),
-					CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.UseCompileTimeType | CSharpArgumentInfoFlags.IsOut, null),
-					CSharpArgumentInfo.Create(CSharpArgumentInfoFlags.UseCompileTimeType | CSharpArgumentInfoFlags.IsOut, null)
-				}));
-			}
-			uint weather2 = 0U;
-			uint weather3 = 0U;
-			float pctWeather2 = 0f;
-			WeatherCondition.__o__11.__p__0.Target(WeatherCondition.__o__11.__p__0, NativeFunction.Natives, ref weather2, ref weather3, ref pctWeather2);
+			uint weather2;
+			uint weather3;
+			float pctWeather2;
+			NativeFunction.Natives.GET_CURR_WEATHER_STATE(out weather2, out weather3, out pctWeather2);
 			return (weather2 == Game.GetHashKey(weather) && pctWeather2 <= 0.5f) || (weather3 == Game.GetHashKey(weather) && pctWeather2 >= 0.5f);
 		}
-		private static class __o__11
-		{
-			public static CallSite<__A_00001240<CallSite, object, uint, uint, float>> __p__0;
-		}
-
 	}
 }
