@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using DLSv2.Core;
 using DLSv2.Threads;
+using DLSv2.UI;
 using DLSv2.Utils;
 using Rage;
 using Rage.Attributes;
@@ -68,6 +69,7 @@ namespace DLSv2
 		private static void OnUnload(bool isTerminating)
 		{
 			"Unloading DLS".ToLog();
+			DlsControllerHud.Shutdown();
 			if (ManagedVehicles.Count > 0)
 			{
 				"Refreshing managed vehicles".ToLog();
