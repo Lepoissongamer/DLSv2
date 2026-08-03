@@ -36,13 +36,11 @@
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="Microsoft.CSharp" />
-    <Reference Include="RagePluginHook">
-      <HintPath>bin\Debug\RagePluginHook.dll</HintPath>
-      <Private>False</Private>
+    <Reference Include="RAGENativeUI, Version=1.9.3.0, Culture=neutral, processorArchitecture=Amd64">
+      <HintPath>..\packages\RAGENativeUI.1.9.3\lib\net472\RAGENativeUI.dll</HintPath>
     </Reference>
-    <Reference Include="RAGENativeUI">
-      <HintPath>bin\Debug\RAGENativeUI.dll</HintPath>
-      <Private>False</Private>
+    <Reference Include="RagePluginHook, Version=0.0.0.0, Culture=neutral, processorArchitecture=Amd64">
+      <HintPath>..\packages\RagePluginHook.1.124.0\lib\net472\RagePluginHook.dll</HintPath>
     </Reference>
     <Reference Include="System" />
     <Reference Include="System.Core" />
@@ -159,6 +157,11 @@
     <Compile Include="Threads\PlayerManager.cs" />
     <Compile Include="Threads\VehicleManager.cs" />
     <Compile Include="UI\DlsControllerHud.cs" />
+    <Compile Include="UI\DlsControllerHud.Textures.cs" />
+    <Compile Include="UI\DlsControllerHud.Render.cs" />
+    <Compile Include="UI\DlsControllerHud.Placement.cs" />
+    <Compile Include="UI\DlsControllerHud.State.cs" />
+    <Compile Include="UI\DlsControllerHud.Types.cs" />
     <Compile Include="Utils\Animations.cs" />
     <Compile Include="Utils\Audio.cs" />
     <Compile Include="Utils\CachedGameTime.cs" />
@@ -184,6 +187,9 @@
     <Compile Include="Utils\VehicleNatives.cs" />
     <Compile Include="Utils\VehicleOwner.cs" />
     <Compile Include="Utils\Wheels.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="packages.config" />
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>
