@@ -33,7 +33,7 @@ namespace DLSv2.Threads
 			inputName = inputName.Trim().ToUpper();
 			if (!Settings.INI.DoesSectionExist(inputName))
 			{
-				("Input " + inputName + " is used in a config but is not defined in the INI").ToLog(LogLevel.ERROR);
+				Log.WriteDlsOnly("Input " + inputName + " is used in a config but is not defined in the INI", LogLevel.ERROR);
 				return false;
 			}
 			if (ControlsManager.Inputs.ContainsKey(inputName))

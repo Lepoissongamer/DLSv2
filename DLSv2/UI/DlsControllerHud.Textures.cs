@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Reflection;
 using DLSv2.Utils;
 using Rage;
 
@@ -39,6 +38,30 @@ namespace DLSv2.UI
 			"ta/ta_diverge",
 			"ta/center"
 		};
+		private static readonly string[] SoundOffTextureNames =
+		{
+			"base",
+			"Switch 2",
+			"Switch 3",
+			"Switch 4",
+			"button/Aux_Siren_On",
+			"button/Cruise_On",
+			"button/Diverge_On",
+			"button/L_Alley_On",
+			"button/Large_Button_On",
+			"button/Left_On",
+			"button/R_Alley_On",
+			"button/Right_On",
+			"button/TKDWN_On",
+			"button/Warn_On"
+		};
+		private static readonly string[] SoundOffAnimatedTextureNames =
+		{
+			"ta/Left",
+			"ta/Right",
+			"ta/Diverge",
+			"ta/Warn"
+		};
 
 		private static void EnsureTexturesLoaded()
 		{
@@ -61,6 +84,7 @@ namespace DLSv2.UI
 				textures = cachedTextures.Textures;
 				animatedTextures = cachedTextures.AnimatedTextures;
 				sapphireTextureSet = cachedTextures.SapphireTextures;
+				soundOffTextureSet = cachedTextures.SoundOffTextures;
 				texturesLoaded = true;
 				return;
 			}
@@ -68,17 +92,23 @@ namespace DLSv2.UI
 			textures = new Dictionary<string, Texture>(StringComparer.OrdinalIgnoreCase);
 			animatedTextures = new Dictionary<string, List<Texture>>(StringComparer.OrdinalIgnoreCase);
 			sapphireTextureSet = null;
+			soundOffTextureSet = null;
 			string root = FindTextureRoot();
 			if (root == null)
 			{
-				"DLS legacy HUD texture folder not found. Expected DLS\\UI near DLS.dll or GTA root.".ToLog(LogLevel.ERROR);
+				"DLS legacy HUD texture folder not found. Expected plugins\\DLS\\UI | PLS re install them from the installation folder.".ToLog(LogLevel.ERROR);
 				texturesFailed = true;
 				return;
 			}
 
 			try
 			{
-				if (IsSapphireUi())
+				if (IsSoundOffUi())
+				{
+					LoadSoundOffTextures(root);
+					texturesLoaded = soundOffTextureSet != null && soundOffTextureSet.Base != null;
+				}
+				else if (IsSapphireUi())
 				{
 					LoadSapphireTextures(root);
 					texturesLoaded = sapphireTextureSet != null && sapphireTextureSet.Base != null;
@@ -103,7 +133,7 @@ namespace DLSv2.UI
 				texturesFailed = !texturesLoaded;
 				if (texturesLoaded)
 				{
-					textureCaches[selectedHudUi] = new HudTextureCache(textures, animatedTextures, sapphireTextureSet);
+					textureCaches[selectedHudUi] = new HudTextureCache(textures, animatedTextures, sapphireTextureSet, soundOffTextureSet);
 				}
 				("Loaded DLS legacy HUD textures from " + root).ToLog(texturesLoaded ? LogLevel.INFO : LogLevel.ERROR);
 			}
@@ -158,6 +188,29 @@ namespace DLSv2.UI
 			string basePath = CreateSapphireBaseTexture(root);
 			textures["__sapphire_base"] = Game.CreateTextureFromFile(basePath);
 			sapphireTextureSet = CreateSapphireTextureSet();
+		}
+
+		private static void LoadSoundOffTextures(string root)
+		{
+			foreach (string name in SoundOffTextureNames)
+			{
+				string path = Path.Combine(root, name.Replace('/', Path.DirectorySeparatorChar) + ".png");
+				if (File.Exists(path))
+				{
+					textures[name] = Game.CreateTextureFromFile(path);
+				}
+			}
+
+			foreach (string name in SoundOffAnimatedTextureNames)
+			{
+				string path = Path.Combine(root, name.Replace('/', Path.DirectorySeparatorChar) + ".gif");
+				if (File.Exists(path))
+				{
+					LoadAnimatedGifTexture(name, path);
+				}
+			}
+
+			soundOffTextureSet = CreateSoundOffTextureSet();
 		}
 
 		private static string CreateSapphireBaseTexture(string root)
@@ -236,6 +289,31 @@ namespace DLSv2.UI
 			};
 		}
 
+		private static SoundOffTextureSet CreateSoundOffTextureSet()
+		{
+			return new SoundOffTextureSet
+			{
+				Base = GetTextureReference("base"),
+				LargeButtonOn = GetTextureReference("button/Large_Button_On"),
+				AuxSirenOn = GetTextureReference("button/Aux_Siren_On"),
+				CruiseOn = GetTextureReference("button/Cruise_On"),
+				TakedownOn = GetTextureReference("button/TKDWN_On"),
+				LeftAlleyOn = GetTextureReference("button/L_Alley_On"),
+				RightAlleyOn = GetTextureReference("button/R_Alley_On"),
+				TaLeftOn = GetTextureReference("button/Left_On"),
+				TaSplitOn = GetTextureReference("button/Diverge_On"),
+				TaRightOn = GetTextureReference("button/Right_On"),
+				TaWarnOn = GetTextureReference("button/Warn_On"),
+				SwitchStage1 = GetTextureReference("Switch 2"),
+				SwitchStage2 = GetTextureReference("Switch 3"),
+				SwitchStage3 = GetTextureReference("Switch 4"),
+				TaLeft = GetAnimatedTextureReference("ta/Left"),
+				TaRight = GetAnimatedTextureReference("ta/Right"),
+				TaSplit = GetAnimatedTextureReference("ta/Diverge"),
+				TaWarn = GetAnimatedTextureReference("ta/Warn")
+			};
+		}
+
 		private static Texture GetTextureReference(string name)
 		{
 			Texture texture;
@@ -251,7 +329,7 @@ namespace DLSv2.UI
 		private static void LoadAnimatedGifTexture(string key, string path)
 		{
 			List<Texture> frames = new List<Texture>();
-			string cacheDirectory = Path.Combine(Path.GetTempPath(), "DLS_Sapphire_GifFrames", SanitizeFileName(key));
+			string cacheDirectory = Path.Combine(Path.GetTempPath(), "DLS_Hud_GifFrames", SanitizeFileName(selectedHudUi), SanitizeFileName(key));
 			Directory.CreateDirectory(cacheDirectory);
 
 			string[] cachedFrames = Directory.GetFiles(cacheDirectory, "frame_*.png");
@@ -299,27 +377,7 @@ namespace DLSv2.UI
 
 		private static string FindTextureRoot()
 		{
-			string dllDir = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
-			string current = Environment.CurrentDirectory;
-			string[] candidates = new string[]
-			{
-				Path.Combine(dllDir, "UI", selectedHudUi),
-				Path.Combine(dllDir, "DLS", "UI", selectedHudUi),
-				Path.Combine(dllDir, "..", "UI", selectedHudUi),
-				Path.Combine(current, "Plugins", "DLS", "UI", selectedHudUi),
-				Path.Combine(current, "DLS", "UI", selectedHudUi)
-			};
-
-			foreach (string candidate in candidates)
-			{
-				string full = Path.GetFullPath(candidate);
-				if (File.Exists(Path.Combine(full, IsSapphireUi() ? "box.png" : "background.png")))
-				{
-					return full;
-				}
-			}
-
-			return null;
+			return UiInstallation.FindUiDirectory(selectedHudUi);
 		}
 	}
 }

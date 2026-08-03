@@ -52,12 +52,14 @@
     <AppDesigner Include="Properties\" />
   </ItemGroup>
   <ItemGroup>
-    <Content Include="UI\**\*.png">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
-    <Content Include="UI\**\*.gif">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </Content>
+		<Content Include="..\UI\**\*.png">
+			<Link>UI\%(RecursiveDir)%(Filename)%(Extension)</Link>
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+		</Content>
+		<Content Include="..\UI\**\*.gif">
+			<Link>UI\%(RecursiveDir)%(Filename)%(Extension)</Link>
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+		</Content>
   </ItemGroup>
   <ItemGroup>
     <Compile Include="Conditions\AccelerationCondition.cs" />
@@ -183,7 +185,8 @@
     <Compile Include="Utils\Settings.cs" />
     <Compile Include="Utils\SirenInstance.cs" />
     <Compile Include="Utils\SirenSounds.cs" />
-    <Compile Include="Utils\SyncManager.cs" />
+		<Compile Include="Utils\SyncManager.cs" />
+		<Compile Include="Utils\UiInstallation.cs" />
     <Compile Include="Utils\VehicleNatives.cs" />
     <Compile Include="Utils\VehicleOwner.cs" />
     <Compile Include="Utils\Wheels.cs" />

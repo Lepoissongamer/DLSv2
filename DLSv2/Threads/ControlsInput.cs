@@ -109,11 +109,11 @@ namespace DLSv2.Threads
 			bool obj2 = obj;
 			if (!obj2)
 			{
-				("Input [" + this.Name + "]: Key or Button must be defined").ToLog(LogLevel.ERROR);
+				Log.WriteDlsOnly("Input [" + this.Name + "]: Key or Button must be defined", LogLevel.ERROR);
 			}
 			if (!areKeyModsValid)
 			{
-				("Input [" + this.Name + ": Key modifier must be one of " + string.Join<Keys>(", ", ControlsInput.validKeyModifiers.SelectMany((Keys[] x) => x).ToArray<Keys>())).ToLog(LogLevel.ERROR);
+				Log.WriteDlsOnly("Input [" + this.Name + "]: Key modifier must be one of " + string.Join<Keys>(", ", ControlsInput.validKeyModifiers.SelectMany((Keys[] x) => x).ToArray<Keys>()), LogLevel.ERROR);
 			}
 			return obj2 && areKeyModsValid;
 		}

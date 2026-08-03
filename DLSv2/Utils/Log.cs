@@ -34,11 +34,32 @@ namespace DLSv2.Utils
 			{
 				Game.LogTrivial(string.Format("[{0}] {1}", logLevel, text));
 			}
+			WriteDlsOnly(text, logLevel);
+		}
+
+		/// <summary>
+		/// Writes detailed diagnostics to DLS.log without duplicating them in RagePluginHook.log.
+		/// </summary>
+		public static void WriteDlsOnly(string text, LogLevel logLevel = LogLevel.INFO)
+		{
+			if (logLevel == LogLevel.DEBUG)
+			{
+				return;
+			}
 			using (StreamWriter writer = new StreamWriter("Plugins\\DLS.log", true))
 			{
 				writer.WriteLine(string.Format("[{0}] [{1}] {2}", DateTime.Now.ToString(CultureInfo.InvariantCulture), logLevel, text));
 				writer.Close();
 			}
+		}
+
+		/// <summary>
+		/// Writes a startup/installation diagnostic to RagePluginHook.log only.
+		/// These messages intentionally do not go through the DLS file logger.
+		/// </summary>
+		public static void WriteRph(string text, LogLevel logLevel = LogLevel.INFO)
+		{
+			Game.LogTrivial(string.Format("[DLS] [{0}] {1}", logLevel, text));
 		}
 
 		// Token: 0x060000B7 RID: 183 RVA: 0x000076F0 File Offset: 0x000058F0

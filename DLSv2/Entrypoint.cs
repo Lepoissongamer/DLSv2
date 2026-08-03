@@ -32,6 +32,8 @@ namespace DLSv2
 			}
 
 			AssemblyName pluginInfo = Assembly.GetExecutingAssembly().GetName();
+			UiInstallation.ValidateRageNativeUi();
+			UiInstallation.ValidateUiFiles();
 			new Memory();
 			new Settings();
 

@@ -353,7 +353,7 @@ namespace DLSv2.UI
 			return 0;
 		}
 
-		private static TrafficAdvisorState GetTrafficAdvisorState(ManagedVehicle vehicle, HashSet<string> activeLights)
+		private static TrafficAdvisorState GetTrafficAdvisorState(HashSet<string> activeLights)
 		{
 			HashSet<string> taNames = reusableTaNames;
 			taNames.Clear();
@@ -382,19 +382,6 @@ namespace DLSv2.UI
 				{
 					return TrafficAdvisorState.Split;
 				}
-			}
-
-			if (vehicle.IndStatus == VehicleIndicatorLightsStatus.LeftOnly)
-			{
-				return TrafficAdvisorState.Left;
-			}
-			if (vehicle.IndStatus == VehicleIndicatorLightsStatus.RightOnly)
-			{
-				return TrafficAdvisorState.Right;
-			}
-			if (vehicle.IndStatus == VehicleIndicatorLightsStatus.Both)
-			{
-				return TrafficAdvisorState.Warn;
 			}
 
 			return taNames.Count > 0 ? TrafficAdvisorState.Warn : TrafficAdvisorState.Off;

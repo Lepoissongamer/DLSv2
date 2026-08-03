@@ -18,16 +18,18 @@ namespace DLSv2.UI
 		private const float TextureHeight = 400f;
 		private const float SapphireTextureWidth = 1173f;
 		private const float SapphireTextureHeight = 666f;
+		private const float SoundOffTextureWidth = 1326f;
+		private const float SoundOffTextureHeight = 667f;
 		private const float DefaultHudWidth = 550f;
 		private const float DefaultHudHeight = 220f;
 		private const float PlacementVisibleEdge = 30f;
-		private const string SettingsSection = "Settings";
+		private const string SettingsSection = Settings.UiSettingsSection;
 		private const string HudXKey = "LegacyHudX";
 		private const string HudYKey = "LegacyHudY";
 		private const string HudScaleKey = "LegacyHudScale";
 		private const string HudEditKeyKey = "LegacyHudEditKey";
-		private const string HudToggleKeyKey = "LegacyHudToggleKey";
-		private const string HudToggleModifierKey = "LegacyHudToggleModifier";
+		private const string HudToggleKeyKey = "UiToggleKey";
+		private const string HudToggleModifierKey = "UiToggleModifier";
 		private const string HudUiKey = "LegacyHudUI";
 		private const string HudVisibleKey = "LegacyHudVisible";
 		private const string DefaultHudUi = "UI_OldDLS";
@@ -36,11 +38,7 @@ namespace DLSv2.UI
 		private const float MaxHudScale = 1.25f;
 		private const int ScreenSizeRefreshInterval = 1000;
 		private const int HeadlightRefreshInterval = 100;
-		private static readonly string[] AvailableHudUis = new string[]
-		{
-			"UI_OldDLS",
-			"Whelen CenCom Sapphire"
-		};
+		private static readonly string[] AvailableHudUis = UiInstallation.GetAvailableUiNames();
 
 		private static readonly object SyncRoot = new object();
 		private const string OldDlsBaseKey = "__olddls_base";
@@ -75,6 +73,7 @@ namespace DLSv2.UI
 		private static readonly string[] Ext2AudioTokens = { "EXT2", "AUX2", "HILO", "HYPER", "WARN" };
 		private static readonly string[] SirenHornTokens = { "SIRENHORN" };
 		private static readonly string[] SteadyBurnTokens = { "SB", "STEADY", "BURN" };
+		private static readonly string[] CruiseTokens = { "CRUISE", "CRS" };
 		private static readonly string[] StandbyTokens = { "STBY", "STANDBY" };
 		private static readonly string[] BlackoutTokens = { "BLKT", "BLACKOUT" };
 		private static readonly string[] GrilleTokens = { "GRILLE", "GRILL" };
@@ -133,7 +132,6 @@ namespace DLSv2.UI
 		private static KeyModifier toggleModifier = KeyModifier.Control;
 		private static string selectedHudUi = DefaultHudUi;
 		private static ManagedVehicle lastStateVehicle;
-		private static VehicleIndicatorLightsStatus lastIndicatorStatus;
 		private static MenuPool editMenuPool;
 		private static UIMenu editMenu;
 		private static UIMenu positionMenu;
@@ -146,6 +144,8 @@ namespace DLSv2.UI
 		private static readonly Dictionary<string, HudTextureCache> textureCaches = new Dictionary<string, HudTextureCache>(StringComparer.OrdinalIgnoreCase);
 		private static SapphireTextureSet sapphireTextureSet;
 		private static SapphireLayout sapphireLayout;
+		private static SoundOffTextureSet soundOffTextureSet;
+		private static SoundOffLayout soundOffLayout;
 
 		[DllImport("user32.dll")]
 		private static extern short GetAsyncKeyState(int vKey);
@@ -162,7 +162,7 @@ namespace DLSv2.UI
 			}
 			ProcessHudToggleInput();
 
-			if (!Settings.HUDENABLED || !hudVisible || IsPauseMenuActive() || vehicle == null || !vehicle.Vehicle)
+			if (!hudVisible || IsPauseMenuActive() || vehicle == null || !vehicle.Vehicle)
 			{
 				if (editMenu != null)
 				{
@@ -187,12 +187,6 @@ namespace DLSv2.UI
 			if (!ReferenceEquals(lastStateVehicle, vehicle))
 			{
 				lastStateVehicle = vehicle;
-				lastIndicatorStatus = vehicle.IndStatus;
-				MarkStateDirty();
-			}
-			else if (lastIndicatorStatus != vehicle.IndStatus)
-			{
-				lastIndicatorStatus = vehicle.IndStatus;
 				MarkStateDirty();
 			}
 
@@ -226,13 +220,14 @@ namespace DLSv2.UI
 				Siren = sirenDisplay,
 				LightStage = GetLightStage(vehicle, activeLights),
 				HeadlightIntensity = headlightIntensity,
-				TrafficAdvisor = GetTrafficAdvisorState(vehicle, activeLights),
+				TrafficAdvisor = GetTrafficAdvisorState(activeLights),
 				HornOn = hornOn,
 				ManualOn = manualOn,
 				Ext1On = sirenDisplay == SirenDisplay.Ext1 || ext1Audio,
 				Ext2On = sirenDisplay == SirenDisplay.Ext2 || ext2Audio,
 				TakedownOn = IsTakedownActive(vehicle, activeLights),
 				SteadyBurnOn = steadyBurnOn,
+				CruiseOn = ContainsAny(activeLights, CruiseTokens),
 				StandbyOn = standbyOn,
 				BlackoutOn = blackoutOn,
 				GrilleOn = grilleOn,
@@ -305,6 +300,8 @@ namespace DLSv2.UI
 				textureCaches.Clear();
 				sapphireTextureSet = null;
 				sapphireLayout = null;
+				soundOffTextureSet = null;
+				soundOffLayout = null;
 				texturesLoaded = false;
 			}
 		}

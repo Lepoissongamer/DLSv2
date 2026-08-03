@@ -304,16 +304,29 @@ namespace DLSv2.UI
 
 		private static bool IsSapphireUi()
 		{
-			return string.Equals(selectedHudUi, "Whelen CenCom Sapphire", StringComparison.OrdinalIgnoreCase);
+			return UiInstallation.IsSapphireUi(selectedHudUi);
+		}
+
+		private static bool IsSoundOffUi()
+		{
+			return UiInstallation.IsSoundOffUi(selectedHudUi);
 		}
 
 		private static float GetHudTextureWidth()
 		{
+			if (IsSoundOffUi())
+			{
+				return SoundOffTextureWidth;
+			}
 			return IsSapphireUi() ? SapphireTextureWidth : TextureWidth;
 		}
 
 		private static float GetHudTextureHeight()
 		{
+			if (IsSoundOffUi())
+			{
+				return SoundOffTextureHeight;
+			}
 			return IsSapphireUi() ? SapphireTextureHeight : TextureHeight;
 		}
 
@@ -330,6 +343,8 @@ namespace DLSv2.UI
 				texturesFailed = false;
 				sapphireTextureSet = null;
 				sapphireLayout = null;
+				soundOffTextureSet = null;
+				soundOffLayout = null;
 				placementNeedsClamp = true;
 				EnsureTexturesLoadedLocked();
 			}

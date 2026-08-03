@@ -34,17 +34,103 @@ namespace DLSv2.UI
 			public Texture HornOn;
 		}
 
+		private sealed class SoundOffTextureSet
+		{
+			public Texture Base;
+			public Texture LargeButtonOn;
+			public Texture AuxSirenOn;
+			public Texture CruiseOn;
+			public Texture TakedownOn;
+			public Texture LeftAlleyOn;
+			public Texture RightAlleyOn;
+			public Texture TaLeftOn;
+			public Texture TaSplitOn;
+			public Texture TaRightOn;
+			public Texture TaWarnOn;
+			public Texture SwitchStage1;
+			public Texture SwitchStage2;
+			public Texture SwitchStage3;
+			public List<Texture> TaLeft;
+			public List<Texture> TaRight;
+			public List<Texture> TaSplit;
+			public List<Texture> TaWarn;
+		}
+
 		private sealed class HudTextureCache
 		{
 			public readonly Dictionary<string, Texture> Textures;
 			public readonly Dictionary<string, List<Texture>> AnimatedTextures;
 			public readonly SapphireTextureSet SapphireTextures;
+			public readonly SoundOffTextureSet SoundOffTextures;
 
-			public HudTextureCache(Dictionary<string, Texture> textures, Dictionary<string, List<Texture>> animatedTextures, SapphireTextureSet sapphireTextures)
+			public HudTextureCache(Dictionary<string, Texture> textures, Dictionary<string, List<Texture>> animatedTextures, SapphireTextureSet sapphireTextures, SoundOffTextureSet soundOffTextures)
 			{
 				Textures = textures;
 				AnimatedTextures = animatedTextures;
 				SapphireTextures = sapphireTextures;
+				SoundOffTextures = soundOffTextures;
+			}
+		}
+
+		private sealed class SoundOffLayout
+		{
+			private readonly float x;
+			private readonly float y;
+			private readonly float width;
+			private readonly float height;
+			public readonly System.Drawing.RectangleF Base;
+			public readonly System.Drawing.RectangleF Standby;
+			public readonly System.Drawing.RectangleF Yelp;
+			public readonly System.Drawing.RectangleF Wail;
+			public readonly System.Drawing.RectangleF Tone;
+			public readonly System.Drawing.RectangleF Takedown;
+			public readonly System.Drawing.RectangleF LeftAlley;
+			public readonly System.Drawing.RectangleF RightAlley;
+			public readonly System.Drawing.RectangleF Cruise;
+			public readonly System.Drawing.RectangleF TaLeftButton;
+			public readonly System.Drawing.RectangleF TaSplitButton;
+			public readonly System.Drawing.RectangleF TaRightButton;
+			public readonly System.Drawing.RectangleF TaWarnButton;
+			public readonly System.Drawing.RectangleF TaDisplay;
+			public readonly System.Drawing.RectangleF Switch;
+			public readonly System.Drawing.RectangleF AuxSiren;
+			public readonly System.Drawing.RectangleF Horn;
+			public readonly System.Drawing.RectangleF Manual;
+
+			public SoundOffLayout(float x, float y, float width, float height, float scaleX, float scaleY)
+			{
+				this.x = x;
+				this.y = y;
+				this.width = width;
+				this.height = height;
+				Base = new System.Drawing.RectangleF(x, y, width, height);
+				Standby = CreateRectangle(x, y, scaleX, scaleY, 112f, 107f, 144f, 93f);
+				Yelp = CreateRectangle(x, y, scaleX, scaleY, 296f, 107f, 144f, 93f);
+				Wail = CreateRectangle(x, y, scaleX, scaleY, 112f, 288f, 144f, 93f);
+				Tone = CreateRectangle(x, y, scaleX, scaleY, 296f, 288f, 144f, 93f);
+				Takedown = CreateRectangle(x, y, scaleX, scaleY, 624f, 189f, 128f, 83f);
+				LeftAlley = CreateRectangle(x, y, scaleX, scaleY, 784f, 189f, 128f, 83f);
+				RightAlley = CreateRectangle(x, y, scaleX, scaleY, 944f, 189f, 128f, 83f);
+				Cruise = CreateRectangle(x, y, scaleX, scaleY, 1104f, 189f, 128f, 83f);
+				TaLeftButton = CreateRectangle(x, y, scaleX, scaleY, 624f, 333f, 128f, 84f);
+				TaSplitButton = CreateRectangle(x, y, scaleX, scaleY, 784f, 333f, 128f, 84f);
+				TaRightButton = CreateRectangle(x, y, scaleX, scaleY, 944f, 333f, 128f, 84f);
+				TaWarnButton = CreateRectangle(x, y, scaleX, scaleY, 1104f, 333f, 128f, 84f);
+				TaDisplay = CreateRectangle(x, y, scaleX, scaleY, 674f, 10f, 500f, 160f);
+				Switch = CreateRectangle(x, y, scaleX, scaleY, 187f, 534f, 240f, 78f);
+				AuxSiren = CreateRectangle(x, y, scaleX, scaleY, 567f, 491f, 72f, 69f);
+				Horn = CreateRectangle(x, y, scaleX, scaleY, 745f, 494f, 144f, 93f);
+				Manual = CreateRectangle(x, y, scaleX, scaleY, 963f, 494f, 144f, 93f);
+			}
+
+			public bool Matches(float candidateX, float candidateY, float candidateWidth, float candidateHeight)
+			{
+				return x == candidateX && y == candidateY && width == candidateWidth && height == candidateHeight;
+			}
+
+			private static System.Drawing.RectangleF CreateRectangle(float x, float y, float scaleX, float scaleY, float layerX, float layerY, float layerWidth, float layerHeight)
+			{
+				return new System.Drawing.RectangleF(x + layerX * scaleX, y + layerY * scaleY, layerWidth * scaleX, layerHeight * scaleY);
 			}
 		}
 
@@ -136,6 +222,7 @@ namespace DLSv2.UI
 			public bool Ext2On;
 			public bool TakedownOn;
 			public bool SteadyBurnOn;
+			public bool CruiseOn;
 			public bool StandbyOn;
 			public bool BlackoutOn;
 			public bool GrilleOn;

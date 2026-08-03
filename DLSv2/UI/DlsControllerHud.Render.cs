@@ -32,6 +32,12 @@ namespace DLSv2.UI
 			float width = GetHudTextureWidth() * hudScale;
 			float height = GetHudTextureHeight() * hudScale;
 
+			if (IsSoundOffUi())
+			{
+				DrawSoundOffHud(graphics, state, x, y, width, height);
+				return;
+			}
+
 			if (IsSapphireUi())
 			{
 				DrawSapphireHud(graphics, state, x, y, width, height);
@@ -174,6 +180,68 @@ namespace DLSv2.UI
 			}
 		}
 
+		private static void DrawSoundOffHud(Graphics graphics, HudState state, float x, float y, float width, float height)
+		{
+			if (soundOffTextureSet == null)
+			{
+				return;
+			}
+
+			EnsureSoundOffLayout(x, y, width, height);
+			DrawCachedTexture(graphics, soundOffTextureSet.Base, soundOffLayout.Base);
+
+			if (state.LightStage == 1)
+			{
+				DrawCachedTexture(graphics, soundOffTextureSet.SwitchStage1, soundOffLayout.Switch);
+			}
+			else if (state.LightStage == 2)
+			{
+				DrawCachedTexture(graphics, soundOffTextureSet.SwitchStage2, soundOffLayout.Switch);
+			}
+			else if (state.LightStage >= 3)
+			{
+				DrawCachedTexture(graphics, soundOffTextureSet.SwitchStage3, soundOffLayout.Switch);
+			}
+
+			if (state.StandbyOn) DrawCachedTexture(graphics, soundOffTextureSet.LargeButtonOn, soundOffLayout.Standby);
+			if (state.Siren == SirenDisplay.Yelp) DrawCachedTexture(graphics, soundOffTextureSet.LargeButtonOn, soundOffLayout.Yelp);
+			if (state.Siren == SirenDisplay.Wail) DrawCachedTexture(graphics, soundOffTextureSet.LargeButtonOn, soundOffLayout.Wail);
+			if (state.Ext1On) DrawCachedTexture(graphics, soundOffTextureSet.LargeButtonOn, soundOffLayout.Tone);
+			if (state.Ext2On) DrawCachedTexture(graphics, soundOffTextureSet.AuxSirenOn, soundOffLayout.AuxSiren);
+			if (state.TakedownOn) DrawCachedTexture(graphics, soundOffTextureSet.TakedownOn, soundOffLayout.Takedown);
+			if (state.LeftAlleyOn) DrawCachedTexture(graphics, soundOffTextureSet.LeftAlleyOn, soundOffLayout.LeftAlley);
+			if (state.RightAlleyOn) DrawCachedTexture(graphics, soundOffTextureSet.RightAlleyOn, soundOffLayout.RightAlley);
+			if (state.CruiseOn) DrawCachedTexture(graphics, soundOffTextureSet.CruiseOn, soundOffLayout.Cruise);
+			if (state.HornOn) DrawCachedTexture(graphics, soundOffTextureSet.LargeButtonOn, soundOffLayout.Horn);
+			if (state.ManualOn) DrawCachedTexture(graphics, soundOffTextureSet.LargeButtonOn, soundOffLayout.Manual);
+
+			DrawSoundOffTa(graphics, state);
+		}
+
+		private static void DrawSoundOffTa(Graphics graphics, HudState state)
+		{
+			if (state.TrafficAdvisor == TrafficAdvisorState.Left)
+			{
+				DrawCachedAnimation(graphics, soundOffTextureSet.TaLeft, soundOffLayout.TaDisplay);
+				DrawCachedTexture(graphics, soundOffTextureSet.TaLeftOn, soundOffLayout.TaLeftButton);
+			}
+			else if (state.TrafficAdvisor == TrafficAdvisorState.Right)
+			{
+				DrawCachedAnimation(graphics, soundOffTextureSet.TaRight, soundOffLayout.TaDisplay);
+				DrawCachedTexture(graphics, soundOffTextureSet.TaRightOn, soundOffLayout.TaRightButton);
+			}
+			else if (state.TrafficAdvisor == TrafficAdvisorState.Split)
+			{
+				DrawCachedAnimation(graphics, soundOffTextureSet.TaSplit, soundOffLayout.TaDisplay);
+				DrawCachedTexture(graphics, soundOffTextureSet.TaSplitOn, soundOffLayout.TaSplitButton);
+			}
+			else if (state.TrafficAdvisor == TrafficAdvisorState.Warn)
+			{
+				DrawCachedAnimation(graphics, soundOffTextureSet.TaWarn, soundOffLayout.TaDisplay);
+				DrawCachedTexture(graphics, soundOffTextureSet.TaWarnOn, soundOffLayout.TaWarnButton);
+			}
+		}
+
 		private static void DrawSapphireTopButtons(Graphics graphics, HudState state)
 		{
 			if (state.BlackoutOn) DrawCachedTexture(graphics, sapphireTextureSet.PowerOn, sapphireLayout.Power);
@@ -267,6 +335,17 @@ namespace DLSv2.UI
 			float scaleX = width / SapphireTextureWidth;
 			float scaleY = height / SapphireTextureHeight;
 			sapphireLayout = new SapphireLayout(x, y, width, height, scaleX, scaleY);
+		}
+
+		private static void EnsureSoundOffLayout(float x, float y, float width, float height)
+		{
+			if (soundOffLayout != null && soundOffLayout.Matches(x, y, width, height))
+			{
+				return;
+			}
+			float scaleX = width / SoundOffTextureWidth;
+			float scaleY = height / SoundOffTextureHeight;
+			soundOffLayout = new SoundOffLayout(x, y, width, height, scaleX, scaleY);
 		}
 	}
 }
