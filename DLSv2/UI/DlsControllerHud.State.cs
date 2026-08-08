@@ -93,8 +93,13 @@ namespace DLSv2.UI
 			return names;
 		}
 
-		private static SirenDisplay GetSirenDisplay(HashSet<string> activeAudio, ManagedVehicle vehicle, bool sirenOn, bool hornOn)
+		private static SirenDisplay GetSirenDisplay(HashSet<string> activeAudio, ManagedVehicle vehicle, bool sirenOn, bool hornOn, bool manualOn)
 		{
+			if (manualOn)
+			{
+				return SirenDisplay.Off;
+			}
+
 			SirenDisplay controlGroupDisplay = GetSirenDisplayFromControlGroup(vehicle);
 			if (controlGroupDisplay != SirenDisplay.Off)
 			{
@@ -108,6 +113,64 @@ namespace DLSv2.UI
 			}
 
 			return sirenOn && !hornOn ? SirenDisplay.Wail : SirenDisplay.Off;
+		}
+
+		private static bool IsManualActive(ManagedVehicle vehicle, HashSet<string> activeAudio)
+		{
+			if (vehicle != null)
+			{
+				foreach (AudioControlGroupInstance group in vehicle.AudioControlGroups.Values)
+				{
+					if (!group.ManualingEnabled)
+					{
+						continue;
+					}
+
+					string groupName = Normalize(group.BaseControlGroup.Name);
+					if (groupName == "HORN")
+					{
+						continue;
+					}
+
+					foreach (int index in group.ActiveIndexes)
+					{
+						if (index >= 0 && index < group.BaseControlGroup.Modes.Count)
+						{
+							AudioModeSelection selection = group.BaseControlGroup.Modes[index];
+							if (selection != null && ContainsAny(Normalize(selection.Hold), ManualTokens))
+							{
+								return true;
+							}
+						}
+					}
+
+					if (groupName == "SIREN" || groupName == "SIRENS")
+					{
+						return true;
+					}
+				}
+			}
+
+			return ContainsAny(activeAudio, ManualTokens) && !ContainsAny(activeAudio, CommandTokens);
+		}
+
+		private static bool IsSirenStandby(ManagedVehicle vehicle, SirenDisplay sirenDisplay, bool hornOn, bool manualOn)
+		{
+			if (vehicle == null || sirenDisplay != SirenDisplay.Off || hornOn || manualOn)
+			{
+				return false;
+			}
+
+			foreach (AudioControlGroupInstance group in vehicle.AudioControlGroups.Values)
+			{
+				string groupName = Normalize(group.BaseControlGroup.Name);
+				if ((groupName == "SIREN" || groupName == "SIRENS") && !group.Enabled)
+				{
+					return true;
+				}
+			}
+
+			return false;
 		}
 
 		private static SirenDisplay GetSirenDisplayFromControlGroup(ManagedVehicle vehicle)
@@ -166,16 +229,51 @@ namespace DLSv2.UI
 			return SirenDisplay.Off;
 		}
 
-		private static bool IsTakedownActive(ManagedVehicle vehicle, HashSet<string> activeLights)
+		private static bool IsTakedownActive(ManagedVehicle vehicle)
 		{
-			if (ContainsAny(activeLights, TakedownTokens))
+			foreach (LightModeInstance mode in vehicle.LightModes.Values)
 			{
-				return true;
+				if (mode.Enabled && MatchesAnyToken(Normalize(mode.BaseMode.Name), TakedownTokens))
+				{
+					return true;
+				}
 			}
 
 			foreach (LightControlGroupInstance group in vehicle.LightControlGroups.Values)
 			{
-				if (group.Enabled && ContainsAny(Normalize(group.BaseControlGroup.Name), TakedownTokens))
+				if (!group.Enabled)
+				{
+					continue;
+				}
+
+				bool hasSelectedMode = false;
+				foreach (int index in group.ActiveIndexes)
+				{
+					if (index < 0 || index >= group.BaseControlGroup.Modes.Count)
+					{
+						continue;
+					}
+
+					LightModeSelection selection = group.BaseControlGroup.Modes[index];
+					if (selection == null || selection.Modes == null)
+					{
+						continue;
+					}
+
+					foreach (string modeName in selection.Modes)
+					{
+						hasSelectedMode = true;
+						if (MatchesAnyToken(Normalize(modeName), TakedownTokens))
+						{
+							return true;
+						}
+					}
+				}
+
+				// Some custom configurations use a semantic group name with an
+				// empty selection. Do not let a broad group such as "Takedowns"
+				// illuminate TKDWN while its selected mode is Alley or Scene.
+				if (!hasSelectedMode && MatchesAnyToken(Normalize(group.BaseControlGroup.Name), TakedownTokens))
 				{
 					return true;
 				}
@@ -398,7 +496,21 @@ namespace DLSv2.UI
 			{
 				return false;
 			}
-			return normalized == "TA" || normalized.StartsWith("TA", StringComparison.Ordinal) || normalized.Contains("TRAFFIC") || normalized.Contains("ADVISOR") || normalized.Contains("ARROW") || normalized.Contains("DIRECTIONAL");
+			if (normalized == "TA" || normalized.Contains("TRAFFIC") || normalized.Contains("ADVISOR") || normalized.Contains("ARROW") || normalized.Contains("DIRECTIONAL"))
+			{
+				return true;
+			}
+
+			if (!normalized.StartsWith("TA", StringComparison.Ordinal) || normalized.Length <= 2)
+			{
+				return false;
+			}
+
+			string suffix = normalized.Substring(2);
+			return MatchesAnyToken(suffix, TaWarnTokens) ||
+				MatchesAnyToken(suffix, TaLeftTokens) ||
+				MatchesAnyToken(suffix, TaRightTokens) ||
+				MatchesAnyToken(suffix, TaSplitTokens);
 		}
 
 		private static bool IsLeftAlleyName(string value)
@@ -452,12 +564,30 @@ namespace DLSv2.UI
 		{
 			for (int i = 0; i < tokens.Length; i++)
 			{
-				if (value.Contains(tokens[i]))
+				if (MatchesToken(value, tokens[i]))
 				{
 					return true;
 				}
 			}
 			return false;
+		}
+
+		private static bool MatchesToken(string value, string token)
+		{
+			if (string.IsNullOrEmpty(value) || string.IsNullOrEmpty(token))
+			{
+				return false;
+			}
+			if (string.Equals(value, token, StringComparison.Ordinal))
+			{
+				return true;
+			}
+
+			// Very short aliases such as TD, SB and S3 must not match arbitrary
+			// words (for example LEFTDIRECTIONAL or TAILLIGHTS).
+			return token.Length <= 3
+				? value.EndsWith(token, StringComparison.Ordinal)
+				: value.Contains(token);
 		}
 
 		private static bool ContainsAny(HashSet<string> values, string[] tokens)
@@ -470,6 +600,11 @@ namespace DLSv2.UI
 				}
 			}
 			return false;
+		}
+
+		private static bool ContainsAnyActive(HashSet<string> activeLights, HashSet<string> activeAudio, string[] tokens)
+		{
+			return ContainsAny(activeLights, tokens) || ContainsAny(activeAudio, tokens);
 		}
 
 		private static bool ContainsAny(IEnumerable<string> values, string[] tokens)

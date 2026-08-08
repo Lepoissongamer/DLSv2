@@ -20,6 +20,8 @@ namespace DLSv2.UI
 		private const float SapphireTextureHeight = 666f;
 		private const float SoundOffTextureWidth = 1326f;
 		private const float SoundOffTextureHeight = 667f;
+		private const float CoreSTextureWidth = 1541f;
+		private const float CoreSTextureHeight = 815f;
 		private const float DefaultHudWidth = 550f;
 		private const float DefaultHudHeight = 220f;
 		private const float PlacementVisibleEdge = 30f;
@@ -32,6 +34,7 @@ namespace DLSv2.UI
 		private const string HudToggleModifierKey = "UiToggleModifier";
 		private const string HudUiKey = "LegacyHudUI";
 		private const string HudVisibleKey = "LegacyHudVisible";
+		private const string HudPlacementsKey = "LegacyHudPlacements";
 		private const string DefaultHudUi = "UI_OldDLS";
 		private const float DefaultHudScale = 0.55f;
 		private const float MinHudScale = 0.25f;
@@ -78,24 +81,34 @@ namespace DLSv2.UI
 		private static readonly string[] BlackoutTokens = { "BLKT", "BLACKOUT" };
 		private static readonly string[] GrilleTokens = { "GRILLE", "GRILL" };
 		private static readonly string[] WigWagTokens = { "WIGWAG", "WIG", "WAG" };
-		private static readonly string[] TakedownTokens = { "TAKEDOWN", "TKD", "TD" };
+		private static readonly string[] TakedownTokens = { "TAKEDOWN", "TKDWN", "TKDN", "TKD", "TD" };
 		private static readonly string[] Intensity3Tokens = { "INTENSITY3", "LIGHTINTENSITY3", "HEADLIGHT3", "HIGHBEAM", "BRIGHT" };
 		private static readonly string[] Intensity2Tokens = { "INTENSITY2", "LIGHTINTENSITY2", "HEADLIGHT2", "LOWBEAM" };
 		private static readonly string[] Intensity1Tokens = { "INTENSITY1", "LIGHTINTENSITY1", "HEADLIGHT1", "HEADLIGHT" };
-		private static readonly string[] Stage3Tokens = { "STAGE3", "S3", "CODE3", "PRIMARY", "PRIM" };
-		private static readonly string[] Stage2Tokens = { "STAGE2", "S2", "SECONDARY", "SEC" };
-		private static readonly string[] Stage1Tokens = { "STAGE1", "S1" };
-		private static readonly string[] Stage3ExactTokens = { "STAGE3", "S3", "CODE3" };
-		private static readonly string[] Stage2ExactTokens = { "STAGE2", "S2", "CODE2" };
-		private static readonly string[] Stage1ExactTokens = { "STAGE1", "S1", "CODE1" };
+		private static readonly string[] Stage3Tokens = { "STAGE3", "S3", "CODE3", "PRIMARY", "PRIM", "1C3", "2C3", "C3" };
+		private static readonly string[] Stage2Tokens = { "STAGE2", "S2", "SECONDARY", "SEC", "AltFull" };
+		private static readonly string[] Stage1Tokens = { "STAGE1", "S1", "AltRear" };
+		private static readonly string[] Stage3ExactTokens = { "STAGE3", "S3", "CODE3", "1C3","2C3", "C3" };
+		private static readonly string[] Stage2ExactTokens = { "STAGE2", "S2", "CODE2", "AltFull" };
+		private static readonly string[] Stage1ExactTokens = { "STAGE1", "S1", "CODE1", "AltRear" };
 		private static readonly string[] Siren4Tokens = { "SIREN4", "EXT2", "AUX2" };
 		private static readonly string[] Siren3Tokens = { "SIREN3", "EXT1", "AUX1", "WARN", "WARNING" };
 		private static readonly string[] Siren2Tokens = { "SIREN2", "YELP", "YLP" };
 		private static readonly string[] Siren1Tokens = { "SIREN1", "WAIL", "WL" };
-		private static readonly string[] TaWarnTokens = { "WARN", "WARNING" };
+		private static readonly string[] TaWarnTokens = { "WARN", "WARNING", "CAUTION" };
 		private static readonly string[] TaLeftTokens = { "LEFT", "LFT", "TOLEFT", "LEFTARROW" };
 		private static readonly string[] TaRightTokens = { "RIGHT", "RGT", "RHT", "TORIGHT", "RIGHTARROW" };
-		private static readonly string[] TaSplitTokens = { "CENTER", "CENTRE", "CNTR", "CEN", "SPLIT", "DIV", "DIVERGE", "OUT", "IN", "BOTH" };
+		private static readonly string[] TaSplitTokens = { "CENTER", "CENTRE", "CNTR", "CEN", "SPLIT", "DIV", "DIVERGE", "OUT", "BOTH" };
+		private static readonly string[] CoreRadioTokens = { "RAD", "RADIO", "RADIOREBROADCAST" };
+		private static readonly string[] CoreHandsFreeTokens = { "HF", "HANDSFREE" };
+		private static readonly string[] CoreSceneRearTokens = { "SCENER", "SCENEREAR", "REARSCENE" };
+		private static readonly string[] CoreFurryTokens = { "FURRY", "FURMISSILE", "FURRYMISSILE" };
+		private static readonly string[] CoreOfficerDownTokens = { "OFFICER", "OFFICERDOWN" };
+		private static readonly string[] CoreVoiceMessageTokens = { "VM", "VOICEMESSAGE" };
+		private static readonly string[] CoreArgesTokens = { "ARGES", "ARGESSWEEP" };
+		private static readonly string[] CorePinDropTokens = { "PINDROP" };
+		private static readonly string[] CoreFlashTokens = { "FLASH", "TAFLASH" };
+		private static readonly string[] CoreDviTokens = { "DVI", "DYNAMICVARIABLEINTENSITY" };
 
 		private static bool renderHooked;
 		private static bool texturesLoaded;
@@ -110,6 +123,7 @@ namespace DLSv2.UI
 		private static bool mouseScaling;
 		private static bool savePending;
 		private static bool placementNeedsClamp = true;
+		private static bool placementCursorLoadFailed;
 		private static volatile bool shutdownRequested;
 		private static int stateDirty = 1;
 		private static bool headlightControlledByMode;
@@ -135,17 +149,21 @@ namespace DLSv2.UI
 		private static MenuPool editMenuPool;
 		private static UIMenu editMenu;
 		private static UIMenu positionMenu;
+		private static UIMenuCheckboxItem hudVisibilityItem;
 		private static UIMenuListItem uiSelectionItem;
 		private static UIMenuItem coordinatesItem;
 		private static UIMenuItem scaleItem;
 		private static HudState currentState = new HudState();
 		private static Dictionary<string, Texture> textures = new Dictionary<string, Texture>(StringComparer.OrdinalIgnoreCase);
-		private static Dictionary<string, List<Texture>> animatedTextures = new Dictionary<string, List<Texture>>(StringComparer.OrdinalIgnoreCase);
+		private static Dictionary<string, HudAnimation> animatedTextures = new Dictionary<string, HudAnimation>(StringComparer.OrdinalIgnoreCase);
+		private static Texture placementCursorTexture;
 		private static readonly Dictionary<string, HudTextureCache> textureCaches = new Dictionary<string, HudTextureCache>(StringComparer.OrdinalIgnoreCase);
 		private static SapphireTextureSet sapphireTextureSet;
 		private static SapphireLayout sapphireLayout;
 		private static SoundOffTextureSet soundOffTextureSet;
 		private static SoundOffLayout soundOffLayout;
+		private static CoreSTextureSet coreSTextureSet;
+		private static CoreSLayout coreSLayout;
 
 		[DllImport("user32.dll")]
 		private static extern short GetAsyncKeyState(int vKey);
@@ -161,14 +179,13 @@ namespace DLSv2.UI
 				placementNeedsClamp = false;
 			}
 			ProcessHudToggleInput();
+			ProcessPlacementInput();
+			UpdateEditMenuContext(vehicle);
 
-			if (!hudVisible || IsPauseMenuActive() || vehicle == null || !vehicle.Vehicle)
+			bool validVehicle = vehicle != null && vehicle.Vehicle;
+			bool placementPreview = IsPositionEditActive();
+			if (!hudVisible || IsPauseMenuActive() || (!validVehicle && !placementPreview))
 			{
-				if (editMenu != null)
-				{
-					editMenu.Visible = false;
-				}
-				editMode = false;
 				lock (SyncRoot)
 				{
 					currentState.Visible = false;
@@ -182,7 +199,16 @@ namespace DLSv2.UI
 			}
 
 			EnsureTexturesLoaded();
-			ProcessPlacementInput();
+
+			if (!validVehicle)
+			{
+				lock (SyncRoot)
+				{
+					currentState = new HudState { Visible = true };
+				}
+				lastStateVehicle = null;
+				return;
+			}
 
 			if (!ReferenceEquals(lastStateVehicle, vehicle))
 			{
@@ -199,20 +225,22 @@ namespace DLSv2.UI
 			HashSet<string> activeAudio = GetActiveAudioNames(vehicle);
 			HashSet<string> activeLights = GetActiveLightNames(vehicle);
 			bool hornOn = ContainsAny(activeAudio, HornTokens);
-			SirenDisplay sirenDisplay = GetSirenDisplay(activeAudio, vehicle, vehicle.SirenOn, hornOn);
+			bool manualOn = IsManualActive(vehicle, activeAudio);
+			SirenDisplay sirenDisplay = GetSirenDisplay(activeAudio, vehicle, vehicle.SirenOn, hornOn, manualOn);
 			bool controlledHeadlight;
 			int headlightIntensity = GetHeadlightIntensity(vehicle, activeLights, out controlledHeadlight);
 			bool leftAlleyOn = false;
 			bool rightAlleyOn = false;
 			bool steadyBurnOn = false;
-			bool standbyOn = false;
+			bool standbyOn = ContainsAny(activeAudio, StandbyTokens);
 			bool blackoutOn = false;
 			bool grilleOn = false;
 			bool wigWagOn = false;
-			bool manualOn = ContainsAny(activeAudio, ManualTokens) && !ContainsAny(activeAudio, CommandTokens);
 			bool ext1Audio = ContainsAny(activeAudio, Ext1AudioTokens);
 			bool ext2Audio = ContainsAny(activeAudio, Ext2AudioTokens);
 			ScanLightFlags(activeLights, ref steadyBurnOn, ref standbyOn, ref blackoutOn, ref grilleOn, ref wigWagOn, ref leftAlleyOn, ref rightAlleyOn);
+			standbyOn = standbyOn || IsSirenStandby(vehicle, sirenDisplay, hornOn, manualOn);
+			TrafficAdvisorState trafficAdvisor = GetTrafficAdvisorState(activeLights);
 
 			HudState state = new HudState
 			{
@@ -220,12 +248,12 @@ namespace DLSv2.UI
 				Siren = sirenDisplay,
 				LightStage = GetLightStage(vehicle, activeLights),
 				HeadlightIntensity = headlightIntensity,
-				TrafficAdvisor = GetTrafficAdvisorState(activeLights),
+				TrafficAdvisor = trafficAdvisor,
 				HornOn = hornOn,
 				ManualOn = manualOn,
 				Ext1On = sirenDisplay == SirenDisplay.Ext1 || ext1Audio,
 				Ext2On = sirenDisplay == SirenDisplay.Ext2 || ext2Audio,
-				TakedownOn = IsTakedownActive(vehicle, activeLights),
+				TakedownOn = IsTakedownActive(vehicle),
 				SteadyBurnOn = steadyBurnOn,
 				CruiseOn = ContainsAny(activeLights, CruiseTokens),
 				StandbyOn = standbyOn,
@@ -233,7 +261,17 @@ namespace DLSv2.UI
 				GrilleOn = grilleOn,
 				WigWagOn = wigWagOn,
 				LeftAlleyOn = leftAlleyOn,
-				RightAlleyOn = rightAlleyOn
+				RightAlleyOn = rightAlleyOn,
+				CoreRadioOn = ContainsAnyActive(activeLights, activeAudio, CoreRadioTokens),
+				CoreHandsFreeOn = ContainsAnyActive(activeLights, activeAudio, CoreHandsFreeTokens),
+				CoreSceneRearOn = ContainsAnyActive(activeLights, activeAudio, CoreSceneRearTokens),
+				CoreFurryOn = ContainsAnyActive(activeLights, activeAudio, CoreFurryTokens),
+				CoreOfficerDownOn = ContainsAnyActive(activeLights, activeAudio, CoreOfficerDownTokens),
+				CoreVoiceMessageOn = ContainsAnyActive(activeLights, activeAudio, CoreVoiceMessageTokens),
+				CoreArgesOn = ContainsAnyActive(activeLights, activeAudio, CoreArgesTokens),
+				CorePinDropOn = ContainsAnyActive(activeLights, activeAudio, CorePinDropTokens),
+				CoreFlashOn = ContainsAnyActive(activeLights, activeAudio, CoreFlashTokens),
+				CoreDviOn = ContainsAnyActive(activeLights, activeAudio, CoreDviTokens)
 			};
 
 			lock (SyncRoot)
@@ -295,13 +333,17 @@ namespace DLSv2.UI
 			lock (SyncRoot)
 			{
 				currentState.Visible = false;
+				placementCursorTexture = null;
+				placementCursorLoadFailed = false;
 				textures = new Dictionary<string, Texture>(StringComparer.OrdinalIgnoreCase);
-				animatedTextures = new Dictionary<string, List<Texture>>(StringComparer.OrdinalIgnoreCase);
+				animatedTextures = new Dictionary<string, HudAnimation>(StringComparer.OrdinalIgnoreCase);
 				textureCaches.Clear();
 				sapphireTextureSet = null;
 				sapphireLayout = null;
 				soundOffTextureSet = null;
 				soundOffLayout = null;
+				coreSTextureSet = null;
+				coreSLayout = null;
 				texturesLoaded = false;
 			}
 		}

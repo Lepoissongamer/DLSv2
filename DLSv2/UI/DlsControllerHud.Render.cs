@@ -11,7 +11,22 @@ namespace DLSv2.UI
 			lock (SyncRoot)
 			{
 				RenderLocked(graphics);
+				DrawPlacementCursor(graphics);
 			}
+		}
+
+		private static void DrawPlacementCursor(Graphics graphics)
+		{
+			if (!IsPositionEditActive() || IsPauseMenuActive() || placementCursorTexture == null)
+			{
+				return;
+			}
+
+			float mouseX;
+			float mouseY;
+			GetMousePosition(out mouseX, out mouseY);
+			graphics.DrawTexture(placementCursorTexture, new Vector2(mouseX, mouseY), new Vector2(32f, 32f),
+				0f, 0f, 1f, 1f, 0f, new Vector2(0f, 0f));
 		}
 
 		private static void RenderLocked(Graphics graphics)
@@ -31,6 +46,12 @@ namespace DLSv2.UI
 			float y = GetResolvedHudY();
 			float width = GetHudTextureWidth() * hudScale;
 			float height = GetHudTextureHeight() * hudScale;
+
+			if (IsCoreSUi())
+			{
+				DrawCoreSHud(graphics, state, x, y, width, height);
+				return;
+			}
 
 			if (IsSoundOffUi())
 			{
@@ -189,33 +210,138 @@ namespace DLSv2.UI
 
 			EnsureSoundOffLayout(x, y, width, height);
 			DrawCachedTexture(graphics, soundOffTextureSet.Base, soundOffLayout.Base);
+			DrawSoundOffIndicators(graphics, state);
 
+			Texture switchTexture = soundOffTextureSet.SwitchOff;
 			if (state.LightStage == 1)
 			{
-				DrawCachedTexture(graphics, soundOffTextureSet.SwitchStage1, soundOffLayout.Switch);
+				switchTexture = soundOffTextureSet.SwitchStage1;
 			}
 			else if (state.LightStage == 2)
 			{
-				DrawCachedTexture(graphics, soundOffTextureSet.SwitchStage2, soundOffLayout.Switch);
+				switchTexture = soundOffTextureSet.SwitchStage2;
 			}
 			else if (state.LightStage >= 3)
 			{
-				DrawCachedTexture(graphics, soundOffTextureSet.SwitchStage3, soundOffLayout.Switch);
+				switchTexture = soundOffTextureSet.SwitchStage3;
 			}
+			DrawCachedTexture(graphics, switchTexture, soundOffLayout.Switch);
 
-			if (state.StandbyOn) DrawCachedTexture(graphics, soundOffTextureSet.LargeButtonOn, soundOffLayout.Standby);
-			if (state.Siren == SirenDisplay.Yelp) DrawCachedTexture(graphics, soundOffTextureSet.LargeButtonOn, soundOffLayout.Yelp);
-			if (state.Siren == SirenDisplay.Wail) DrawCachedTexture(graphics, soundOffTextureSet.LargeButtonOn, soundOffLayout.Wail);
-			if (state.Ext1On) DrawCachedTexture(graphics, soundOffTextureSet.LargeButtonOn, soundOffLayout.Tone);
-			if (state.Ext2On) DrawCachedTexture(graphics, soundOffTextureSet.AuxSirenOn, soundOffLayout.AuxSiren);
-			if (state.TakedownOn) DrawCachedTexture(graphics, soundOffTextureSet.TakedownOn, soundOffLayout.Takedown);
-			if (state.LeftAlleyOn) DrawCachedTexture(graphics, soundOffTextureSet.LeftAlleyOn, soundOffLayout.LeftAlley);
-			if (state.RightAlleyOn) DrawCachedTexture(graphics, soundOffTextureSet.RightAlleyOn, soundOffLayout.RightAlley);
-			if (state.CruiseOn) DrawCachedTexture(graphics, soundOffTextureSet.CruiseOn, soundOffLayout.Cruise);
-			if (state.HornOn) DrawCachedTexture(graphics, soundOffTextureSet.LargeButtonOn, soundOffLayout.Horn);
-			if (state.ManualOn) DrawCachedTexture(graphics, soundOffTextureSet.LargeButtonOn, soundOffLayout.Manual);
+			DrawSoundOffButton(graphics, state.StandbyOn, soundOffTextureSet.LargeButtonOn, soundOffTextureSet.LargeButtonOff, soundOffLayout.Standby);
+			DrawSoundOffButton(graphics, state.Siren == SirenDisplay.Yelp, soundOffTextureSet.LargeButtonOn, soundOffTextureSet.LargeButtonOff, soundOffLayout.Yelp);
+			DrawSoundOffButton(graphics, state.Siren == SirenDisplay.Wail, soundOffTextureSet.LargeButtonOn, soundOffTextureSet.LargeButtonOff, soundOffLayout.Wail);
+			DrawSoundOffButton(graphics, state.Ext1On, soundOffTextureSet.LargeButtonOn, soundOffTextureSet.LargeButtonOff, soundOffLayout.Tone);
+			DrawSoundOffButton(graphics, state.Ext2On, soundOffTextureSet.AuxSirenOn, soundOffTextureSet.AuxSirenOff, soundOffLayout.AuxSiren);
+			DrawSoundOffButton(graphics, state.TakedownOn, soundOffTextureSet.TakedownOn, soundOffTextureSet.TakedownOff, soundOffLayout.Takedown);
+			DrawSoundOffButton(graphics, state.LeftAlleyOn, soundOffTextureSet.LeftAlleyOn, soundOffTextureSet.LeftAlleyOff, soundOffLayout.LeftAlley);
+			DrawSoundOffButton(graphics, state.RightAlleyOn, soundOffTextureSet.RightAlleyOn, soundOffTextureSet.RightAlleyOff, soundOffLayout.RightAlley);
+			DrawSoundOffButton(graphics, state.CruiseOn, soundOffTextureSet.CruiseOn, soundOffTextureSet.CruiseOff, soundOffLayout.Cruise);
+			DrawSoundOffButton(graphics, state.TrafficAdvisor == TrafficAdvisorState.Left, soundOffTextureSet.TaLeftOn, soundOffTextureSet.TaLeftOff, soundOffLayout.TaLeftButton);
+			DrawSoundOffButton(graphics, state.TrafficAdvisor == TrafficAdvisorState.Split, soundOffTextureSet.TaSplitOn, soundOffTextureSet.TaSplitOff, soundOffLayout.TaSplitButton);
+			DrawSoundOffButton(graphics, state.TrafficAdvisor == TrafficAdvisorState.Right, soundOffTextureSet.TaRightOn, soundOffTextureSet.TaRightOff, soundOffLayout.TaRightButton);
+			DrawSoundOffButton(graphics, state.TrafficAdvisor == TrafficAdvisorState.Warn, soundOffTextureSet.TaWarnOn, soundOffTextureSet.TaWarnOff, soundOffLayout.TaWarnButton);
+			DrawSoundOffButton(graphics, state.HornOn, soundOffTextureSet.LargeButtonOn, soundOffTextureSet.LargeButtonOff, soundOffLayout.Horn);
+			DrawSoundOffButton(graphics, state.ManualOn, soundOffTextureSet.LargeButtonOn, soundOffTextureSet.LargeButtonOff, soundOffLayout.Manual);
 
 			DrawSoundOffTa(graphics, state);
+		}
+
+		private static void DrawCoreSHud(Graphics graphics, HudState state, float x, float y, float width, float height)
+		{
+			if (coreSTextureSet == null)
+			{
+				return;
+			}
+
+			EnsureCoreSLayout(x, y, width, height);
+			DrawCachedTexture(graphics, coreSTextureSet.Base, coreSLayout.Base);
+			Texture masterTexture = coreSTextureSet.MasterOff;
+			System.Drawing.RectangleF masterBounds = coreSLayout.MasterOff;
+			if (state.LightStage == 1)
+			{
+				masterTexture = coreSTextureSet.MasterCode1;
+				masterBounds = coreSLayout.MasterCode1;
+			}
+			else if (state.LightStage == 2)
+			{
+				masterTexture = coreSTextureSet.MasterCode2;
+				masterBounds = coreSLayout.MasterCode2;
+			}
+			else if (state.LightStage >= 3)
+			{
+				masterTexture = coreSTextureSet.MasterOn;
+				masterBounds = coreSLayout.MasterOn;
+			}
+			DrawCachedTexture(graphics, masterTexture, masterBounds);
+
+			if (state.StandbyOn) DrawCachedTexture(graphics, coreSTextureSet.StandbyOn, coreSLayout.Standby);
+			if (state.CoreRadioOn) DrawCachedTexture(graphics, coreSTextureSet.RadioOn, coreSLayout.Radio);
+			if (state.CoreHandsFreeOn) DrawCachedTexture(graphics, coreSTextureSet.HandsFreeOn, coreSLayout.HandsFree);
+			if (state.Siren == SirenDisplay.Wail) DrawCachedTexture(graphics, coreSTextureSet.WailOn, coreSLayout.Wail);
+			if (state.Siren == SirenDisplay.Yelp) DrawCachedTexture(graphics, coreSTextureSet.YelpOn, coreSLayout.Yelp);
+			if (state.Ext1On) DrawCachedTexture(graphics, coreSTextureSet.PiercerOn, coreSLayout.Piercer);
+			if (state.ManualOn) DrawCachedTexture(graphics, coreSTextureSet.ManualOn, coreSLayout.Manual);
+			if (state.HornOn) DrawCachedTexture(graphics, coreSTextureSet.HornOn, coreSLayout.Horn);
+			if (state.LeftAlleyOn) DrawCachedTexture(graphics, coreSTextureSet.LeftAlleyOn, coreSLayout.LeftAlley);
+			if (state.TakedownOn) DrawCachedTexture(graphics, coreSTextureSet.TakedownOn, coreSLayout.Takedown);
+			if (state.CoreSceneRearOn) DrawCachedTexture(graphics, coreSTextureSet.SceneRearOn, coreSLayout.SceneRear);
+			if (state.RightAlleyOn) DrawCachedTexture(graphics, coreSTextureSet.RightAlleyOn, coreSLayout.RightAlley);
+			if (state.CoreFurryOn) DrawCachedTexture(graphics, coreSTextureSet.FurryOn, coreSLayout.Furry);
+			if (state.CoreOfficerDownOn) DrawCachedTexture(graphics, coreSTextureSet.OfficerDownOn, coreSLayout.OfficerDown);
+			if (state.CoreVoiceMessageOn) DrawCachedTexture(graphics, coreSTextureSet.VoiceMessageOn, coreSLayout.VoiceMessage);
+			if (state.CoreArgesOn) DrawCachedTexture(graphics, coreSTextureSet.ArgesOn, coreSLayout.Arges);
+			if (state.CorePinDropOn) DrawCachedTexture(graphics, coreSTextureSet.PinDropOn, coreSLayout.PinDrop);
+			if (state.CruiseOn) DrawCachedTexture(graphics, coreSTextureSet.CruiseOn, coreSLayout.Cruise);
+			bool directionalTaOn = state.TrafficAdvisor == TrafficAdvisorState.Left || state.TrafficAdvisor == TrafficAdvisorState.Right;
+			if (directionalTaOn) DrawCachedTexture(graphics, coreSTextureSet.TrafficAdvisorOn, coreSLayout.TrafficAdvisor);
+			if (state.TrafficAdvisor == TrafficAdvisorState.Warn || state.CoreFlashOn) DrawCachedTexture(graphics, coreSTextureSet.FlashOn, coreSLayout.Flash);
+			if (state.TrafficAdvisor == TrafficAdvisorState.Split || state.CoreDviOn) DrawCachedTexture(graphics, coreSTextureSet.DviOn, coreSLayout.Dvi);
+
+			if (state.TrafficAdvisor == TrafficAdvisorState.Left)
+			{
+				DrawCachedAnimation(graphics, coreSTextureSet.TaLeft, coreSLayout.TaDisplay);
+			}
+			else if (state.TrafficAdvisor == TrafficAdvisorState.Right)
+			{
+				DrawCachedAnimation(graphics, coreSTextureSet.TaRight, coreSLayout.TaDisplay);
+			}
+			else if (state.TrafficAdvisor == TrafficAdvisorState.Split)
+			{
+				DrawCachedAnimation(graphics, coreSTextureSet.TaSplit, coreSLayout.TaDisplay);
+			}
+		}
+
+		private static void DrawSoundOffIndicators(Graphics graphics, HudState state)
+		{
+			if (state.LightStage == 1)
+			{
+				DrawCachedTexture(graphics, soundOffTextureSet.IndicatorOn, soundOffLayout.Stage1Dot);
+			}
+			else if (state.LightStage == 2)
+			{
+				DrawCachedTexture(graphics, soundOffTextureSet.IndicatorOn, soundOffLayout.Stage2Dot);
+			}
+			else if (state.LightStage >= 3)
+			{
+				DrawCachedTexture(graphics, soundOffTextureSet.IndicatorOn, soundOffLayout.Stage3Dot);
+			}
+
+			bool auxSirenActive = state.Ext2On;
+			bool normalSirenActive = state.Siren == SirenDisplay.Wail ||
+				state.Siren == SirenDisplay.Yelp || state.Ext1On;
+			if (normalSirenActive || auxSirenActive)
+			{
+				DrawCachedTexture(graphics, soundOffTextureSet.IndicatorOn, soundOffLayout.Speaker1);
+			}
+			if (auxSirenActive)
+			{
+				DrawCachedTexture(graphics, soundOffTextureSet.IndicatorOn, soundOffLayout.Speaker2);
+			}
+		}
+
+		private static void DrawSoundOffButton(Graphics graphics, bool active, Texture onTexture, Texture offTexture, System.Drawing.RectangleF bounds)
+		{
+			DrawCachedTexture(graphics, active ? onTexture : offTexture, bounds);
 		}
 
 		private static void DrawSoundOffTa(Graphics graphics, HudState state)
@@ -223,22 +349,18 @@ namespace DLSv2.UI
 			if (state.TrafficAdvisor == TrafficAdvisorState.Left)
 			{
 				DrawCachedAnimation(graphics, soundOffTextureSet.TaLeft, soundOffLayout.TaDisplay);
-				DrawCachedTexture(graphics, soundOffTextureSet.TaLeftOn, soundOffLayout.TaLeftButton);
 			}
 			else if (state.TrafficAdvisor == TrafficAdvisorState.Right)
 			{
 				DrawCachedAnimation(graphics, soundOffTextureSet.TaRight, soundOffLayout.TaDisplay);
-				DrawCachedTexture(graphics, soundOffTextureSet.TaRightOn, soundOffLayout.TaRightButton);
 			}
 			else if (state.TrafficAdvisor == TrafficAdvisorState.Split)
 			{
 				DrawCachedAnimation(graphics, soundOffTextureSet.TaSplit, soundOffLayout.TaDisplay);
-				DrawCachedTexture(graphics, soundOffTextureSet.TaSplitOn, soundOffLayout.TaSplitButton);
 			}
 			else if (state.TrafficAdvisor == TrafficAdvisorState.Warn)
 			{
 				DrawCachedAnimation(graphics, soundOffTextureSet.TaWarn, soundOffLayout.TaDisplay);
-				DrawCachedTexture(graphics, soundOffTextureSet.TaWarnOn, soundOffLayout.TaWarnButton);
 			}
 		}
 
@@ -316,14 +438,13 @@ namespace DLSv2.UI
 			graphics.DrawTexture(texture, new Vector2(bounds.X, bounds.Y), new Vector2(bounds.Width, bounds.Height), 0f, 0f, 1f, 1f, 0f, new Vector2(0f, 0f));
 		}
 
-		private static void DrawCachedAnimation(Graphics graphics, List<Texture> frames, System.Drawing.RectangleF bounds)
+		private static void DrawCachedAnimation(Graphics graphics, HudAnimation animation, System.Drawing.RectangleF bounds)
 		{
-			if (frames == null || frames.Count == 0)
+			if (animation == null || animation.Frames.Count == 0)
 			{
 				return;
 			}
-			int frameIndex = ((Environment.TickCount & int.MaxValue) / 120) % frames.Count;
-			DrawCachedTexture(graphics, frames[frameIndex], bounds);
+			DrawCachedTexture(graphics, animation.GetCurrentFrame(Environment.TickCount & int.MaxValue), bounds);
 		}
 
 		private static void EnsureSapphireLayout(float x, float y, float width, float height)
@@ -335,6 +456,17 @@ namespace DLSv2.UI
 			float scaleX = width / SapphireTextureWidth;
 			float scaleY = height / SapphireTextureHeight;
 			sapphireLayout = new SapphireLayout(x, y, width, height, scaleX, scaleY);
+		}
+
+		private static void EnsureCoreSLayout(float x, float y, float width, float height)
+		{
+			if (coreSLayout != null && coreSLayout.Matches(x, y, width, height))
+			{
+				return;
+			}
+			float scaleX = width / CoreSTextureWidth;
+			float scaleY = height / CoreSTextureHeight;
+			coreSLayout = new CoreSLayout(x, y, width, height, scaleX, scaleY);
 		}
 
 		private static void EnsureSoundOffLayout(float x, float y, float width, float height)

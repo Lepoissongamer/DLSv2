@@ -5,6 +5,7 @@ using System.Linq;
 using System.Windows.Forms;
 using DLSv2.Utils;
 using Rage;
+using Rage.Native;
 using RAGENativeUI;
 using RAGENativeUI.Elements;
 
@@ -12,6 +13,16 @@ namespace DLSv2.UI
 {
 	internal static partial class DlsControllerHud
 	{
+		private sealed class HudPlacement
+		{
+			internal float X;
+			internal float Y;
+			internal float Scale;
+		}
+
+		private static readonly Dictionary<string, HudPlacement> HudPlacements =
+			new Dictionary<string, HudPlacement>(StringComparer.OrdinalIgnoreCase);
+
 		private static void EnsurePlacementLoaded()
 		{
 			if (placementLoaded)
@@ -19,14 +30,23 @@ namespace DLSv2.UI
 				return;
 			}
 
-			hudScale = Clamp(ReadFloatSetting(HudScaleKey, DefaultHudScale), MinHudScale, MaxHudScale);
 			selectedHudUi = ReadHudUiSetting();
-			hudX = ReadFloatSetting(HudXKey, -1f);
-			hudY = ReadFloatSetting(HudYKey, -1f);
-			if (hudX == -1f && hudY == -1f)
+			LoadHudPlacements();
+			HudPlacement savedPlacement;
+			if (HudPlacements.TryGetValue(selectedHudUi, out savedPlacement))
 			{
-				hudX = screenWidth - GetHudTextureWidth() * hudScale;
-				hudY = screenHeight - GetHudTextureHeight() * hudScale;
+				ApplyHudPlacement(savedPlacement);
+			}
+			else
+			{
+				hudScale = Clamp(ReadFloatSetting(HudScaleKey, DefaultHudScale), MinHudScale, MaxHudScale);
+				hudX = ReadFloatSetting(HudXKey, -1f);
+				hudY = ReadFloatSetting(HudYKey, -1f);
+				if (hudX == -1f && hudY == -1f)
+				{
+					SetDefaultHudPlacement();
+				}
+				StoreCurrentHudPlacement();
 			}
 			editKey = ReadKeySetting(HudEditKeyKey, Keys.F10);
 			toggleKey = ReadKeySetting(HudToggleKeyKey, Keys.Oemcomma);
@@ -34,6 +54,101 @@ namespace DLSv2.UI
 			hudVisible = ReadBoolSetting(HudVisibleKey, true);
 			placementLoaded = true;
 			placementNeedsClamp = true;
+		}
+
+		private static void LoadHudPlacements()
+		{
+			HudPlacements.Clear();
+			string raw = Settings.INI.ReadString(SettingsSection, HudPlacementsKey, string.Empty);
+			if (string.IsNullOrWhiteSpace(raw))
+			{
+				return;
+			}
+
+			foreach (string entry in raw.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+			{
+				string[] values = entry.Split(',');
+				float x;
+				float y;
+				float scale;
+				if (values.Length != 4 ||
+					!TryParseInvariantFloat(values[1], out x) ||
+					!TryParseInvariantFloat(values[2], out y) ||
+					!TryParseInvariantFloat(values[3], out scale))
+				{
+					continue;
+				}
+
+				string uiName;
+				try
+				{
+					uiName = Uri.UnescapeDataString(values[0]);
+				}
+				catch (UriFormatException)
+				{
+					continue;
+				}
+
+				if (AvailableHudUis.Any((availableUi) => string.Equals(availableUi, uiName, StringComparison.OrdinalIgnoreCase)))
+				{
+					HudPlacements[uiName] = new HudPlacement
+					{
+						X = x,
+						Y = y,
+						Scale = Clamp(scale, MinHudScale, MaxHudScale)
+					};
+				}
+			}
+		}
+
+		private static bool TryParseInvariantFloat(string raw, out float value)
+		{
+			return float.TryParse(raw, System.Globalization.NumberStyles.Float,
+				System.Globalization.CultureInfo.InvariantCulture, out value);
+		}
+
+		private static void ApplyHudPlacement(HudPlacement placement)
+		{
+			hudX = placement.X;
+			hudY = placement.Y;
+			hudScale = Clamp(placement.Scale, MinHudScale, MaxHudScale);
+			placementNeedsClamp = true;
+		}
+
+		private static void StoreCurrentHudPlacement()
+		{
+			if (string.IsNullOrEmpty(selectedHudUi))
+			{
+				return;
+			}
+
+			HudPlacements[selectedHudUi] = new HudPlacement
+			{
+				X = GetResolvedHudX(),
+				Y = GetResolvedHudY(),
+				Scale = hudScale
+			};
+		}
+
+		private static void SetDefaultHudPlacement()
+		{
+			hudScale = DefaultHudScale;
+			hudX = screenWidth - GetHudTextureWidth() * hudScale;
+			hudY = screenHeight - GetHudTextureHeight() * hudScale;
+			placementNeedsClamp = true;
+		}
+
+		private static string SerializeHudPlacements()
+		{
+			return string.Join(";", HudPlacements
+				.OrderBy((pair) => pair.Key, StringComparer.OrdinalIgnoreCase)
+				.Select((pair) => string.Join(",", new[]
+				{
+					Uri.EscapeDataString(pair.Key),
+					pair.Value.X.ToString("R", System.Globalization.CultureInfo.InvariantCulture),
+					pair.Value.Y.ToString("R", System.Globalization.CultureInfo.InvariantCulture),
+					pair.Value.Scale.ToString("R", System.Globalization.CultureInfo.InvariantCulture)
+				})).ToArray());
 		}
 
 		private static string ReadHudUiSetting()
@@ -121,6 +236,10 @@ namespace DLSv2.UI
 			}
 
 			bool positionEditActive = IsPositionEditActive();
+			if (positionEditActive)
+			{
+				ActivatePlacementCursor();
+			}
 			bool changed = positionEditActive && ProcessPlacementMouse();
 			float moveStep = IsShiftDown() ? 8f : 2f;
 			float scaleStep = IsShiftDown() ? 0.04f : 0.01f;
@@ -171,6 +290,14 @@ namespace DLSv2.UI
 			}
 
 			ProcessEditMenu();
+			if (IsPositionEditActive())
+			{
+				ActivatePlacementCursor();
+				if (!hudVisible)
+				{
+					SetHudVisibility(true, true);
+				}
+			}
 		}
 
 		private static void ProcessHudToggleInput()
@@ -184,25 +311,35 @@ namespace DLSv2.UI
 			bool toggleKeyDown = IsHotkeyDown(toggleKey, toggleModifier);
 			if (toggleKeyDown && !toggleKeyWasDown)
 			{
-				hudVisible = !hudVisible;
-				if (!hudVisible)
-				{
-					if (editMode)
-					{
-						SavePlacement();
-					}
-					editMode = false;
-					mouseDragging = false;
-					mouseScaling = false;
-					if (editMenu != null)
-					{
-						editMenu.Visible = false;
-					}
-				}
-				("DLS legacy HUD " + (hudVisible ? "shown" : "hidden")).ToLog(LogLevel.INFO);
-				SavePlacement();
+				SetHudVisibility(!hudVisible, true);
 			}
 			toggleKeyWasDown = toggleKeyDown;
+		}
+
+		private static void SetHudVisibility(bool visible, bool save)
+		{
+			if (hudVisible == visible)
+			{
+				if (hudVisibilityItem != null && hudVisibilityItem.Checked != visible)
+				{
+					hudVisibilityItem.Checked = visible;
+				}
+				return;
+			}
+
+			hudVisible = visible;
+			mouseDragging = false;
+			mouseScaling = false;
+			if (hudVisibilityItem != null && hudVisibilityItem.Checked != visible)
+			{
+				hudVisibilityItem.Checked = visible;
+			}
+			MarkStateDirty();
+			("DLS siren UI " + (hudVisible ? "shown" : "hidden")).ToLog(LogLevel.INFO);
+			if (save)
+			{
+				SavePlacement();
+			}
 		}
 
 		private static void EnsureEditMenu()
@@ -213,20 +350,30 @@ namespace DLSv2.UI
 			}
 
 			editMenuPool = new MenuPool();
-			editMenu = new UIMenu("DLS UI", "Edit mode");
+			editMenu = new UIMenu("DLS UI", "SETTINGS");
+			editMenu.MouseControlsEnabled = false;
 			editMenuPool.Add(editMenu);
 
 			List<dynamic> hudUis = AvailableHudUis.Select((x) => (dynamic)x).ToList();
 			int selectedIndex = Math.Max(0, Array.FindIndex(AvailableHudUis, (x) => string.Equals(x, selectedHudUi, StringComparison.OrdinalIgnoreCase)));
+			hudVisibilityItem = new UIMenuCheckboxItem("Siren UI", hudVisible, "Enables or disables the siren interface.");
 			uiSelectionItem = new UIMenuListItem("UI", hudUis, selectedIndex);
-			coordinatesItem = new UIMenuItem("Coordinates");
+			coordinatesItem = new UIMenuItem("Position");
 			scaleItem = new UIMenuItem("Scale");
 
+			editMenu.AddItem(hudVisibilityItem);
 			editMenu.AddItem(uiSelectionItem);
-			positionMenu = editMenuPool.AddSubMenu(editMenu, "Edit position");
+			positionMenu = editMenuPool.AddSubMenu(editMenu, "Move Siren UI");
+			positionMenu.MouseControlsEnabled = false;
 			ConfigurePositionMenuControls();
+			UIMenuItem instructionsItem = new UIMenuItem("Arrows or left-drag: move | - / +: resize",
+				"You can also left-click and drag the Siren UI to move it. Right-click and drag to resize it.");
+			instructionsItem.Enabled = false;
+			instructionsItem.Skipped = true;
+			positionMenu.AddItem(instructionsItem);
 			positionMenu.AddItem(coordinatesItem);
 			positionMenu.AddItem(scaleItem);
+			editMenu.OnCheckboxChange += OnEditMenuCheckboxChange;
 			editMenu.OnListChange += OnEditMenuListChange;
 			UpdateEditMenuItems();
 			editMenu.RefreshIndex();
@@ -239,6 +386,78 @@ namespace DLSv2.UI
 			positionMenu.ResetKey(Common.MenuControls.Down);
 			positionMenu.ResetKey(Common.MenuControls.Left);
 			positionMenu.ResetKey(Common.MenuControls.Right);
+		}
+
+		private static void EnsurePlacementCursorLoaded()
+		{
+			if (placementCursorTexture != null || placementCursorLoadFailed)
+			{
+				return;
+			}
+
+			try
+			{
+				string selectedUiDirectory = FindTextureRoot();
+				DirectoryInfo uiRoot = string.IsNullOrEmpty(selectedUiDirectory)
+					? null
+					: Directory.GetParent(selectedUiDirectory);
+				string cursorPath = uiRoot == null
+					? null
+					: Path.Combine(uiRoot.FullName, "Common", "cursor.png");
+				if (string.IsNullOrEmpty(cursorPath) || !File.Exists(cursorPath))
+				{
+					placementCursorLoadFailed = true;
+					"DLS placement cursor texture was not found.".ToLog(LogLevel.ERROR);
+					return;
+				}
+
+				placementCursorTexture = Game.CreateTextureFromFile(cursorPath);
+			}
+			catch (Exception e)
+			{
+				placementCursorLoadFailed = true;
+				("Failed to load DLS placement cursor: " + e.Message).ToLog(LogLevel.ERROR);
+			}
+		}
+
+		private static void ActivatePlacementCursor()
+		{
+			EnsurePlacementCursorLoaded();
+			try
+			{
+				DisableCameraRotationForPlacement();
+				// Keep GTA's cursor coordinates active, but hide its cursor because the
+				// HUD renderer draws our cursor last so it always stays on top.
+				NativeFunction.Natives.SET_MOUSE_CURSOR_ACTIVE_THIS_FRAME();
+				NativeFunction.Natives.SET_MOUSE_CURSOR_SPRITE(0);
+				NativeFunction.Natives.SET_INPUT_EXCLUSIVE(2, (int)GameControl.CursorX);
+				NativeFunction.Natives.SET_INPUT_EXCLUSIVE(2, (int)GameControl.CursorY);
+			}
+			catch
+			{
+			}
+		}
+
+		private static void DisableCameraRotationForPlacement()
+		{
+			DisableCameraControl(GameControl.LookLeftRight);
+			DisableCameraControl(GameControl.LookUpDown);
+			DisableCameraControl(GameControl.ScaledLookLeftRight);
+			DisableCameraControl(GameControl.ScaledLookUpDown);
+		}
+
+		private static void DisableCameraControl(GameControl control)
+		{
+			NativeFunction.Natives.DISABLE_CONTROL_ACTION(0, (int)control, true);
+			NativeFunction.Natives.DISABLE_CONTROL_ACTION(1, (int)control, true);
+		}
+
+		private static void OnEditMenuCheckboxChange(UIMenu sender, UIMenuCheckboxItem checkboxItem, bool isChecked)
+		{
+			if (checkboxItem == hudVisibilityItem)
+			{
+				SetHudVisibility(isChecked, true);
+			}
 		}
 
 		private static void OnEditMenuListChange(UIMenu sender, UIMenuListItem listItem, int newIndex)
@@ -254,11 +473,23 @@ namespace DLSv2.UI
 				return;
 			}
 
+			StoreCurrentHudPlacement();
 			lock (SyncRoot)
 			{
 				selectedHudUi = nextUi;
+				HudPlacement placement;
+				if (HudPlacements.TryGetValue(selectedHudUi, out placement))
+				{
+					ApplyHudPlacement(placement);
+				}
+				else
+				{
+					SetDefaultHudPlacement();
+					StoreCurrentHudPlacement();
+				}
 				ReloadTextures();
 			}
+			SetHudVisibility(true, false);
 			savePending = true;
 			saveCooldown = 1;
 		}
@@ -274,11 +505,41 @@ namespace DLSv2.UI
 		private static void ProcessEditMenu()
 		{
 			EnsureEditMenu();
+			if (IsPositionEditActive())
+			{
+				ConfigurePositionMenuControls();
+			}
 			if (editMode)
 			{
 				UpdateEditMenuItems();
 			}
 			editMenuPool.ProcessMenus();
+		}
+
+		private static void UpdateEditMenuContext(DLSv2.Core.ManagedVehicle vehicle)
+		{
+			EnsureEditMenu();
+			if (vehicle != null && vehicle.Vehicle)
+			{
+				editMenu.SubtitleText = "SETTINGS";
+				return;
+			}
+
+			Ped player = Game.LocalPlayer.Character;
+			if (player == null || !player || !player.IsInAnyVehicle(false))
+			{
+				editMenu.SubtitleText = "~r~NOT IN A DLS VEHICLE";
+				return;
+			}
+
+			Vehicle currentVehicle = player.CurrentVehicle;
+			if (currentVehicle == null || !currentVehicle || currentVehicle.GetDLS() == null)
+			{
+				editMenu.SubtitleText = "~r~NOT IN A DLS VEHICLE";
+				return;
+			}
+
+			editMenu.SubtitleText = "~o~YOU MUST DRIVE THE DLS VEHICLE";
 		}
 
 		private static void UpdateEditMenuItems()
@@ -312,8 +573,17 @@ namespace DLSv2.UI
 			return UiInstallation.IsSoundOffUi(selectedHudUi);
 		}
 
+		private static bool IsCoreSUi()
+		{
+			return UiInstallation.IsCoreSUi(selectedHudUi);
+		}
+
 		private static float GetHudTextureWidth()
 		{
+			if (IsCoreSUi())
+			{
+				return CoreSTextureWidth;
+			}
 			if (IsSoundOffUi())
 			{
 				return SoundOffTextureWidth;
@@ -323,6 +593,10 @@ namespace DLSv2.UI
 
 		private static float GetHudTextureHeight()
 		{
+			if (IsCoreSUi())
+			{
+				return CoreSTextureHeight;
+			}
 			if (IsSoundOffUi())
 			{
 				return SoundOffTextureHeight;
@@ -345,6 +619,8 @@ namespace DLSv2.UI
 				sapphireLayout = null;
 				soundOffTextureSet = null;
 				soundOffLayout = null;
+				coreSTextureSet = null;
+				coreSLayout = null;
 				placementNeedsClamp = true;
 				EnsureTexturesLoadedLocked();
 			}
@@ -408,6 +684,19 @@ namespace DLSv2.UI
 
 		private static void GetMousePosition(out float x, out float y)
 		{
+			if (IsPositionEditActive())
+			{
+				try
+				{
+					x = NativeFunction.Natives.GET_CONTROL_NORMAL<float>(2, (int)GameControl.CursorX) * screenWidth;
+					y = NativeFunction.Natives.GET_CONTROL_NORMAL<float>(2, (int)GameControl.CursorY) * screenHeight;
+					return;
+				}
+				catch
+				{
+				}
+			}
+
 			System.Drawing.Point point = Cursor.Position;
 			Screen screen = Screen.PrimaryScreen;
 			float screenPixelWidth = screen != null ? screen.Bounds.Width : screenWidth;
@@ -443,6 +732,7 @@ namespace DLSv2.UI
 		{
 			try
 			{
+				StoreCurrentHudPlacement();
 				SaveIniValues("Plugins\\DLS.ini", SettingsSection, new Dictionary<string, string>
 				{
 					{ HudXKey, GetResolvedHudX().ToString(System.Globalization.CultureInfo.InvariantCulture) },
@@ -451,7 +741,8 @@ namespace DLSv2.UI
 					{ HudToggleKeyKey, toggleKey.ToString() },
 					{ HudToggleModifierKey, toggleModifier.ToString() },
 					{ HudUiKey, selectedHudUi },
-					{ HudVisibleKey, hudVisible.ToString() }
+					{ HudVisibleKey, hudVisible.ToString() },
+					{ HudPlacementsKey, SerializeHudPlacements() }
 				});
 				savePending = false;
 				saveCooldown = 0;

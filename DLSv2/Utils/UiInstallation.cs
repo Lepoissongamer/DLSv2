@@ -10,15 +10,16 @@ namespace DLSv2.Utils
 	/// <summary>
 	/// Discovers compatible UI skins and validates the files needed by their renderer.
 	/// A future skin is picked up automatically when it follows a recognized
-	/// legacy, Sapphire, or SoundOff asset layout.
+	/// legacy, Sapphire, SoundOff, or Whelen Core-S asset layout.
 	/// </summary>
 	internal static class UiInstallation
 	{
 		private const string OldDlsUi = "UI_OldDLS";
 		private const string SapphireUi = "Whelen CenCom Sapphire";
 		private const string SoundOffUi = "SoundOff 400 Series";
+		private const string CoreSUi = "Whelen Core-S";
 
-		private static readonly string[] BuiltInUiNames = { OldDlsUi, SapphireUi, SoundOffUi };
+		private static readonly string[] BuiltInUiNames = { OldDlsUi, SapphireUi, SoundOffUi, CoreSUi };
 
 		private static readonly string[] LegacyLayerNames =
 		{
@@ -49,11 +50,31 @@ namespace DLSv2.Utils
 
 		private static readonly string[] SoundOffRequiredFiles =
 		{
-			"base.png", "Switch 2.png", "Switch 3.png", "Switch 4.png",
-			"button/Aux_Siren_On.png", "button/Cruise_On.png", "button/Diverge_On.png",
-			"button/L_Alley_On.png", "button/Large_Button_On.png", "button/Left_On.png",
-			"button/R_Alley_On.png", "button/Right_On.png", "button/TKDWN_On.png", "button/Warn_On.png",
+			"box.png", "Switch 1.png", "Switch 2.png", "Switch 3.png", "Switch 4.png",
+			"button/Aux_Siren_Off.png", "button/Aux_Siren_On.png",
+			"button/Cruise_Off.png", "button/Cruise_On.png",
+			"button/Diverge_Off.png", "button/Diverge_On.png",
+			"button/L_Alley_Off.png", "button/L_Alley_On.png",
+			"button/Large_Button_Off.png", "button/Large_Button_On.png",
+			"button/Left_Off.png", "button/Left_On.png",
+			"button/R_Alley_Off.png", "button/R_Alley_On.png",
+			"button/Right_Off.png", "button/Right_On.png",
+			"button/TKDWN_Off.png", "button/TKDWN_On.png",
+			"button/Warn_Off.png", "button/Warn_On.png",
 			"ta/Diverge.gif", "ta/Left.gif", "ta/Right.gif", "ta/Warn.gif"
+		};
+
+		private static readonly string[] CoreSRequiredFiles =
+		{
+			"box.png", "Master_Off.png", "Master_Code1.png", "Master_Code2.png", "Master_On.png",
+			"button/ARGES_On.png", "button/CRUISE_On.png", "button/DVI_On.png",
+			"button/FLASH_On.png", "button/FURRY_On.png", "button/HF_On.png",
+			"button/HORN_On.png", "button/LA_On.png", "button/MAN_On.png",
+			"button/OFFICER_On.png", "button/PIER_On.png", "button/PINDROP_On.png",
+			"button/RA_On.png", "button/RAD_On.png", "button/SCENER_On.png",
+			"button/STBY_On.png", "button/TA_On.png", "button/TKDN_On.png",
+			"button/VM_On.png", "button/WAIL_On.png", "button/YELP_On.png",
+			"ta/DIVERGE.gif", "ta/LEFT.gif", "ta/RIGHT.gif"
 		};
 
 		internal static string[] GetAvailableUiNames()
@@ -106,7 +127,7 @@ namespace DLSv2.Utils
 
 		internal static bool IsSapphireUi(string uiName)
 		{
-			if (IsSoundOffUi(uiName))
+			if (IsSoundOffUi(uiName) || IsCoreSUi(uiName))
 			{
 				return false;
 			}
@@ -123,10 +144,27 @@ namespace DLSv2.Utils
 			string directory = FindUiDirectory(uiName);
 			if (directory != null)
 			{
-				return File.Exists(Path.Combine(directory, "base.png")) &&
+				return File.Exists(Path.Combine(directory, "box.png")) &&
+					File.Exists(Path.Combine(directory, "button", "Large_Button_Off.png")) &&
 					File.Exists(Path.Combine(directory, "button", "Large_Button_On.png"));
 			}
 			return string.Equals(uiName, SoundOffUi, StringComparison.OrdinalIgnoreCase);
+		}
+
+		internal static bool IsCoreSUi(string uiName)
+		{
+			string directory = FindUiDirectory(uiName);
+			if (directory != null)
+			{
+				return File.Exists(Path.Combine(directory, "box.png")) &&
+					File.Exists(Path.Combine(directory, "Master_Off.png")) &&
+					File.Exists(Path.Combine(directory, "Master_On.png")) &&
+					File.Exists(Path.Combine(directory, "button", "STBY_On.png")) &&
+					File.Exists(Path.Combine(directory, "button", "ARGES_On.png")) &&
+					File.Exists(Path.Combine(directory, "button", "DVI_On.png")) &&
+					File.Exists(Path.Combine(directory, "button", "FURRY_On.png"));
+			}
+			return string.Equals(uiName, CoreSUi, StringComparison.OrdinalIgnoreCase);
 		}
 
 		internal static void ValidateUiFiles()
@@ -203,6 +241,15 @@ namespace DLSv2.Utils
 			if (IsSoundOffUi(uiName))
 			{
 				foreach (string relativePath in SoundOffRequiredFiles)
+				{
+					AddIfMissing(directory, uiName, relativePath, missing);
+				}
+				return;
+			}
+
+			if (IsCoreSUi(uiName))
+			{
+				foreach (string relativePath in CoreSRequiredFiles)
 				{
 					AddIfMissing(directory, uiName, relativePath, missing);
 				}

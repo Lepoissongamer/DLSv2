@@ -1,0 +1,7 @@
+- All images are inclosed like your pre-existing Whelen siren panel.
+
+- Use the included Reference_Image PNG to see how the buttons should be laid out.
+
+- Large_Button_On and Large_Button_Off are used for the top left siren buttons, horn button, and manual button.
+
+- Aux_Siren_On and Aux_Siren_Off are self explanatory, though only used for the bottom middle Aux button.
