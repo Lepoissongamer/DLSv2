@@ -49,29 +49,63 @@ namespace DLSv2.UI
 		private sealed class SapphireTextureSet
 		{
 			public Texture Base;
-			public Texture MasterOn;
-			public Texture PowerOn;
-			public Texture GrilleOn;
+			public Texture MasterOff;
+			public Texture Master1;
+			public Texture Master2;
+			public Texture Master3;
 			public Texture LeftAlleyOn;
 			public Texture TakedownOn;
 			public Texture RightAlleyOn;
-			public Texture Mode1On;
-			public Texture Mode2On;
-			public Texture Mode3On;
-			public Texture SelectHf;
-			public Texture SelectManual;
-			public Texture SelectT1;
-			public Texture SelectT2;
-			public Texture SelectT3;
+			public Texture OverrideOn;
+			public Texture Aux1On;
+			public Texture Aux2On;
+			public Texture LowPowerOn;
+			public Texture GunLockOn;
+			public Texture DialRadio;
+			public Texture DialPa;
+			public Texture DialManual;
+			public Texture DialHandsFree;
+			public Texture DialT1;
+			public Texture DialT2;
+			public Texture DialT3;
 			public HudAnimation TaLeft;
 			public HudAnimation TaRight;
 			public HudAnimation TaSplit;
-			public HudAnimation TaWarn;
 			public Texture TaLeftOn;
 			public Texture TaRightOn;
 			public Texture TaFlashOn;
 			public Texture ManualOn;
 			public Texture HornOn;
+		}
+
+		private sealed class SmartControllerTextureSet
+		{
+			public Texture Base;
+			public Texture SwitchOff;
+			public Texture SwitchStage1;
+			public Texture SwitchStage2;
+			public Texture SwitchStage3;
+			public Texture LrcoOn;
+			public Texture WarnOn;
+			public Texture DimOn;
+			public Texture FloodOn;
+			public Texture StandbyOn;
+			public Texture RadioOn;
+			public Texture PaOn;
+			public Texture WailOn;
+			public Texture YelpOn;
+			public Texture ManualOn;
+			public Texture HornOn;
+			public Texture RumblerOn;
+			public Texture LeftAlleyOn;
+			public Texture TakedownOn;
+			public Texture RightAlleyOn;
+			public Texture TrunkOn;
+			public Texture GunLockOn;
+			public HudAnimation TaLeft;
+			public HudAnimation TaRight;
+			public HudAnimation TaSplit;
+			public HudAnimation TaWarn;
 		}
 
 		private sealed class SoundOffTextureSet
@@ -148,14 +182,16 @@ namespace DLSv2.UI
 			public readonly SapphireTextureSet SapphireTextures;
 			public readonly SoundOffTextureSet SoundOffTextures;
 			public readonly CoreSTextureSet CoreSTextures;
+			public readonly SmartControllerTextureSet SmartControllerTextures;
 
-			public HudTextureCache(Dictionary<string, Texture> textures, Dictionary<string, HudAnimation> animatedTextures, SapphireTextureSet sapphireTextures, SoundOffTextureSet soundOffTextures, CoreSTextureSet coreSTextures)
+			public HudTextureCache(Dictionary<string, Texture> textures, Dictionary<string, HudAnimation> animatedTextures, SapphireTextureSet sapphireTextures, SoundOffTextureSet soundOffTextures, CoreSTextureSet coreSTextures, SmartControllerTextureSet smartControllerTextures)
 			{
 				Textures = textures;
 				AnimatedTextures = animatedTextures;
 				SapphireTextures = sapphireTextures;
 				SoundOffTextures = soundOffTextures;
 				CoreSTextures = coreSTextures;
+				SmartControllerTextures = smartControllerTextures;
 			}
 		}
 
@@ -319,19 +355,15 @@ namespace DLSv2.UI
 			private readonly float height;
 			public readonly System.Drawing.RectangleF Base;
 			public readonly System.Drawing.RectangleF Master;
-			public readonly System.Drawing.RectangleF Power;
-			public readonly System.Drawing.RectangleF Grille;
 			public readonly System.Drawing.RectangleF LeftAlley;
 			public readonly System.Drawing.RectangleF Takedown;
 			public readonly System.Drawing.RectangleF RightAlley;
-			public readonly System.Drawing.RectangleF Mode1;
-			public readonly System.Drawing.RectangleF Mode2;
-			public readonly System.Drawing.RectangleF Mode3;
-			public readonly System.Drawing.RectangleF SelectHf;
-			public readonly System.Drawing.RectangleF SelectManual;
-			public readonly System.Drawing.RectangleF SelectT1;
-			public readonly System.Drawing.RectangleF SelectT2;
-			public readonly System.Drawing.RectangleF SelectT3;
+			public readonly System.Drawing.RectangleF Override;
+			public readonly System.Drawing.RectangleF Aux1;
+			public readonly System.Drawing.RectangleF Aux2;
+			public readonly System.Drawing.RectangleF LowPower;
+			public readonly System.Drawing.RectangleF GunLock;
+			public readonly System.Drawing.RectangleF SirenDial;
 			public readonly System.Drawing.RectangleF TaDisplay;
 			public readonly System.Drawing.RectangleF TaLeftButton;
 			public readonly System.Drawing.RectangleF TaRightButton;
@@ -346,26 +378,22 @@ namespace DLSv2.UI
 				this.width = width;
 				this.height = height;
 				Base = new System.Drawing.RectangleF(x, y, width, height);
-				Master = CreateRectangle(x, y, scaleX, scaleY, 64f, 220f, 297f, 242f);
-				Power = CreateRectangle(x, y, scaleX, scaleY, 88f, 91f, 116f, 88f);
-				Grille = CreateRectangle(x, y, scaleX, scaleY, 214f, 91f, 116f, 88f);
-				LeftAlley = CreateRectangle(x, y, scaleX, scaleY, 340f, 91f, 116f, 88f);
-				Takedown = CreateRectangle(x, y, scaleX, scaleY, 466f, 91f, 116f, 88f);
-				RightAlley = CreateRectangle(x, y, scaleX, scaleY, 592f, 91f, 116f, 88f);
-				Mode1 = CreateRectangle(x, y, scaleX, scaleY, 718f, 91f, 116f, 88f);
-				Mode2 = CreateRectangle(x, y, scaleX, scaleY, 844f, 91f, 116f, 88f);
-				Mode3 = CreateRectangle(x, y, scaleX, scaleY, 970f, 91f, 116f, 88f);
-				SelectHf = CreateCenteredRectangle(x, y, scaleX, scaleY, 557f, 337f, 181f, 175f);
-				SelectManual = CreateCenteredRectangle(x, y, scaleX, scaleY, 557f, 337f, 169f, 189f);
-				SelectT1 = CreateCenteredRectangle(x, y, scaleX, scaleY, 557f, 337f, 174f, 174f);
-				SelectT2 = CreateCenteredRectangle(x, y, scaleX, scaleY, 557f, 337f, 182f, 174f);
-				SelectT3 = CreateCenteredRectangle(x, y, scaleX, scaleY, 557f, 337f, 174f, 180f);
-				TaDisplay = CreateRectangle(x, y, scaleX, scaleY, 76f, 494f, 401f, 88f);
-				TaLeftButton = CreateRectangle(x, y, scaleX, scaleY, 502f, 496f, 165f, 86f);
-				TaRightButton = CreateRectangle(x, y, scaleX, scaleY, 704f, 496f, 165f, 86f);
-				TaFlashButton = CreateRectangle(x, y, scaleX, scaleY, 906f, 496f, 165f, 86f);
-				Manual = CreateRectangle(x, y, scaleX, scaleY, 742f, 224f, 222f, 105f);
-				Horn = CreateRectangle(x, y, scaleX, scaleY, 742f, 337f, 222f, 105f);
+				Master = CreateRectangle(x, y, scaleX, scaleY, 66f, 264f, 223f, 116f);
+				Takedown = CreateRectangle(x, y, scaleX, scaleY, 60f, 46f, 98f, 82f);
+				LeftAlley = CreateRectangle(x, y, scaleX, scaleY, 177f, 46f, 98f, 82f);
+				RightAlley = CreateRectangle(x, y, scaleX, scaleY, 294f, 46f, 98f, 82f);
+				Override = CreateRectangle(x, y, scaleX, scaleY, 410f, 46f, 98f, 82f);
+				Aux1 = CreateRectangle(x, y, scaleX, scaleY, 525f, 46f, 98f, 82f);
+				Aux2 = CreateRectangle(x, y, scaleX, scaleY, 639f, 46f, 98f, 82f);
+				LowPower = CreateRectangle(x, y, scaleX, scaleY, 755f, 46f, 98f, 82f);
+				GunLock = CreateRectangle(x, y, scaleX, scaleY, 871f, 46f, 98f, 82f);
+				SirenDial = CreateRectangle(x, y, scaleX, scaleY, 410f, 200f, 163f, 162f);
+				TaDisplay = CreateRectangle(x, y, scaleX, scaleY, 68f, 442f, 327f, 24f);
+				TaLeftButton = CreateRectangle(x, y, scaleX, scaleY, 429f, 413f, 147f, 81f);
+				TaRightButton = CreateRectangle(x, y, scaleX, scaleY, 614f, 413f, 147f, 81f);
+				TaFlashButton = CreateRectangle(x, y, scaleX, scaleY, 805f, 412f, 145f, 80f);
+				Manual = CreateRectangle(x, y, scaleX, scaleY, 663f, 175f, 182f, 83f);
+				Horn = CreateRectangle(x, y, scaleX, scaleY, 663f, 284f, 182f, 83f);
 			}
 
 			public bool Matches(float candidateX, float candidateY, float candidateWidth, float candidateHeight)
@@ -377,12 +405,71 @@ namespace DLSv2.UI
 			{
 				return new System.Drawing.RectangleF(x + layerX * scaleX, y + layerY * scaleY, layerWidth * scaleX, layerHeight * scaleY);
 			}
+		}
 
-			private static System.Drawing.RectangleF CreateCenteredRectangle(float x, float y, float scaleX, float scaleY, float centerX, float centerY, float sourceWidth, float sourceHeight)
+		private sealed class SmartControllerLayout
+		{
+			private readonly float x;
+			private readonly float y;
+			private readonly float width;
+			private readonly float height;
+			public readonly System.Drawing.RectangleF Base;
+			public readonly System.Drawing.RectangleF Switch;
+			public readonly System.Drawing.RectangleF Lrco;
+			public readonly System.Drawing.RectangleF Warn;
+			public readonly System.Drawing.RectangleF Dim;
+			public readonly System.Drawing.RectangleF Flood;
+			public readonly System.Drawing.RectangleF Standby;
+			public readonly System.Drawing.RectangleF Radio;
+			public readonly System.Drawing.RectangleF Pa;
+			public readonly System.Drawing.RectangleF Wail;
+			public readonly System.Drawing.RectangleF Yelp;
+			public readonly System.Drawing.RectangleF Manual;
+			public readonly System.Drawing.RectangleF Horn;
+			public readonly System.Drawing.RectangleF Rumbler;
+			public readonly System.Drawing.RectangleF LeftAlley;
+			public readonly System.Drawing.RectangleF Takedown;
+			public readonly System.Drawing.RectangleF RightAlley;
+			public readonly System.Drawing.RectangleF Trunk;
+			public readonly System.Drawing.RectangleF GunLock;
+			public readonly System.Drawing.RectangleF TaDisplay;
+
+			public SmartControllerLayout(float x, float y, float width, float height, float scaleX, float scaleY)
 			{
-				float scaledWidth = sourceWidth * scaleX;
-				float scaledHeight = sourceHeight * scaleY;
-				return new System.Drawing.RectangleF(x + centerX * scaleX - scaledWidth / 2f, y + centerY * scaleY - scaledHeight / 2f, scaledWidth, scaledHeight);
+				this.x = x;
+				this.y = y;
+				this.width = width;
+				this.height = height;
+				Base = new System.Drawing.RectangleF(x, y, width, height);
+				Switch = CreateRectangle(x, y, scaleX, scaleY, 114f, 405f, 368f, 119f);
+				Lrco = CreateRectangle(x, y, scaleX, scaleY, 72f, 97f, 112f, 110f);
+				Warn = CreateRectangle(x, y, scaleX, scaleY, 216f, 97f, 120f, 110f);
+				Dim = CreateRectangle(x, y, scaleX, scaleY, 952f, 95f, 120f, 114f);
+				Flood = CreateRectangle(x, y, scaleX, scaleY, 1096f, 94f, 120f, 113f);
+				Standby = CreateRectangle(x, y, scaleX, scaleY, 72f, 257f, 120f, 114f);
+				Radio = CreateRectangle(x, y, scaleX, scaleY, 216f, 257f, 120f, 114f);
+				Pa = CreateRectangle(x, y, scaleX, scaleY, 360f, 257f, 120f, 114f);
+				Wail = CreateRectangle(x, y, scaleX, scaleY, 512f, 257f, 120f, 114f);
+				Yelp = CreateRectangle(x, y, scaleX, scaleY, 656f, 257f, 120f, 114f);
+				Manual = CreateRectangle(x, y, scaleX, scaleY, 801f, 257f, 120f, 114f);
+				Horn = CreateRectangle(x, y, scaleX, scaleY, 952f, 256f, 120f, 115f);
+				Rumbler = CreateRectangle(x, y, scaleX, scaleY, 1096f, 257f, 120f, 114f);
+				LeftAlley = CreateRectangle(x, y, scaleX, scaleY, 512f, 418f, 120f, 114f);
+				Takedown = CreateRectangle(x, y, scaleX, scaleY, 656f, 418f, 120f, 114f);
+				RightAlley = CreateRectangle(x, y, scaleX, scaleY, 801f, 418f, 120f, 114f);
+				Trunk = CreateRectangle(x, y, scaleX, scaleY, 952f, 418f, 120f, 114f);
+				GunLock = CreateRectangle(x, y, scaleX, scaleY, 1096f, 418f, 120f, 114f);
+				TaDisplay = CreateRectangle(x, y, scaleX, scaleY, 432f, 162f, 424f, 12f);
+			}
+
+			public bool Matches(float candidateX, float candidateY, float candidateWidth, float candidateHeight)
+			{
+				return x == candidateX && y == candidateY && width == candidateWidth && height == candidateHeight;
+			}
+
+			private static System.Drawing.RectangleF CreateRectangle(float x, float y, float scaleX, float scaleY, float layerX, float layerY, float layerWidth, float layerHeight)
+			{
+				return new System.Drawing.RectangleF(x + layerX * scaleX, y + layerY * scaleY, layerWidth * scaleX, layerHeight * scaleY);
 			}
 		}
 
@@ -416,6 +503,16 @@ namespace DLSv2.UI
 			public bool CorePinDropOn;
 			public bool CoreFlashOn;
 			public bool CoreDviOn;
+			public bool PaOn;
+			public bool OverrideOn;
+			public bool LowPowerOn;
+			public bool GunLockOn;
+			public bool LrcoOn;
+			public bool WarningOn;
+			public bool DimOn;
+			public bool FloodOn;
+			public bool RumblerOn;
+			public bool TrunkOn;
 		}
 
 		private enum SirenDisplay

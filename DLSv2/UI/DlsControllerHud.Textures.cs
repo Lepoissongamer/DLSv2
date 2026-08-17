@@ -10,33 +10,28 @@ namespace DLSv2.UI
 	{
 		private static readonly string[] SapphireDynamicTextureNames =
 		{
-			"Master_On",
-			"button/Pwr_On",
-			"button/grille_on",
-			"button/LeftAlley_on",
-			"button/TakeDown_On",
-			"button/RightAlley_On",
-			"button/Mode1_ON",
-			"button/Mode2_On",
-			"button/Mode3_On",
-			"button/Modfe3_On",
-			"button/Select_HF",
-			"button/Select_MAN",
-			"button/Select_T1",
-			"button/Select_T2",
-			"button/Select_T3",
-			"button/Left_On",
-			"button/Right_On",
-			"button/Flash_On",
-			"button/Man_on",
-			"button/Horn_On"
+			"box", "Master_Off", "Master_1", "Master_2", "Master_3",
+			"button/AH_On", "button/AUX1_On", "button/AUX2_On", "button/FLASH_On",
+			"button/GUNLCK_On", "button/LA_On", "button/LOWPWR_On", "button/LTA_On",
+			"button/MAN_On", "button/OVRRDE_On", "button/RA_On", "button/RTA_On", "button/TKDN_On",
+			"siren dial/HF_On", "siren dial/MAN_On", "siren dial/PA_On", "siren dial/RAD_On",
+			"siren dial/T1_On", "siren dial/T2_On", "siren dial/T3_On"
 		};
 		private static readonly string[] SapphireAnimatedTextureNames =
 		{
-			"ta/ta_left",
-			"ta/ta_right",
-			"ta/ta_diverge",
-			"ta/center"
+			"ta/LEFT", "ta/RIGHT", "ta/DIVERGE"
+		};
+		private static readonly string[] SmartControllerTextureNames =
+		{
+			"box", "Switch 1", "Switch 2", "Switch 3", "Switch 4",
+			"button/AH", "button/DIM", "button/FLOOD", "button/GUNLOCK", "button/LA",
+			"button/LRCO", "button/MAN", "button/PA", "button/RA", "button/RADIO",
+			"button/RMBLR", "button/STBY", "button/TKDN", "button/TRUNK", "button/WAIL",
+			"button/WARN", "button/YELP"
+		};
+		private static readonly string[] SmartControllerAnimatedTextureNames =
+		{
+			"ta/DIV", "ta/LEFT", "ta/RIGHT", "ta/WARN_v1", "ta/WARN_v2"
 		};
 		private static readonly string[] SoundOffTextureNames =
 		{
@@ -132,6 +127,7 @@ namespace DLSv2.UI
 				sapphireTextureSet = cachedTextures.SapphireTextures;
 				soundOffTextureSet = cachedTextures.SoundOffTextures;
 				coreSTextureSet = cachedTextures.CoreSTextures;
+				smartControllerTextureSet = cachedTextures.SmartControllerTextures;
 				texturesLoaded = true;
 				return;
 			}
@@ -141,6 +137,7 @@ namespace DLSv2.UI
 			sapphireTextureSet = null;
 			soundOffTextureSet = null;
 			coreSTextureSet = null;
+			smartControllerTextureSet = null;
 			string root = FindTextureRoot();
 			if (root == null)
 			{
@@ -151,7 +148,12 @@ namespace DLSv2.UI
 
 			try
 			{
-				if (IsCoreSUi())
+				if (IsSmartControllerUi())
+				{
+					LoadSmartControllerTextures(root);
+					texturesLoaded = smartControllerTextureSet != null && smartControllerTextureSet.Base != null;
+				}
+				else if (IsCoreSUi())
 				{
 					LoadCoreSTextures(root);
 					texturesLoaded = coreSTextureSet != null && coreSTextureSet.Base != null;
@@ -186,7 +188,7 @@ namespace DLSv2.UI
 				texturesFailed = !texturesLoaded;
 				if (texturesLoaded)
 				{
-					textureCaches[selectedHudUi] = new HudTextureCache(textures, animatedTextures, sapphireTextureSet, soundOffTextureSet, coreSTextureSet);
+					textureCaches[selectedHudUi] = new HudTextureCache(textures, animatedTextures, sapphireTextureSet, soundOffTextureSet, coreSTextureSet, smartControllerTextureSet);
 				}
 				("Loaded DLS legacy HUD textures from " + root).ToLog(texturesLoaded ? LogLevel.INFO : LogLevel.ERROR);
 			}
@@ -238,9 +240,30 @@ namespace DLSv2.UI
 				}
 			}
 
-			string basePath = CreateSapphireBaseTexture(root);
-			textures["__sapphire_base"] = Game.CreateTextureFromFile(basePath);
 			sapphireTextureSet = CreateSapphireTextureSet();
+		}
+
+		private static void LoadSmartControllerTextures(string root)
+		{
+			foreach (string name in SmartControllerTextureNames)
+			{
+				string path = Path.Combine(root, name.Replace('/', Path.DirectorySeparatorChar) + ".png");
+				if (File.Exists(path))
+				{
+					textures[name] = Game.CreateTextureFromFile(path);
+				}
+			}
+
+			foreach (string name in SmartControllerAnimatedTextureNames)
+			{
+				string path = Path.Combine(root, name.Replace('/', Path.DirectorySeparatorChar) + ".gif");
+				if (File.Exists(path))
+				{
+					LoadAnimatedGifTexture(name, path);
+				}
+			}
+
+			smartControllerTextureSet = CreateSmartControllerTextureSet();
 		}
 
 		private static void LoadSoundOffTextures(string root)
@@ -329,38 +352,6 @@ namespace DLSv2.UI
 			return outputPath;
 		}
 
-		private static string CreateSapphireBaseTexture(string root)
-		{
-			string cacheDirectory = Path.Combine(Path.GetTempPath(), "DLS_Sapphire_Base");
-			Directory.CreateDirectory(cacheDirectory);
-			string outputPath = Path.Combine(cacheDirectory, "base.png");
-
-			using (System.Drawing.Bitmap bitmap = new System.Drawing.Bitmap((int)SapphireTextureWidth, (int)SapphireTextureHeight))
-			using (System.Drawing.Graphics drawing = System.Drawing.Graphics.FromImage(bitmap))
-			{
-				drawing.Clear(System.Drawing.Color.Transparent);
-				DrawSapphireBaseImage(drawing, root, "box.png", 0f, 0f, SapphireTextureWidth, SapphireTextureHeight);
-				DrawSapphireBaseImage(drawing, root, "Master_Off.png", 64f, 220f, 297f, 242f);
-				DrawSapphireBaseImage(drawing, root, "button/LowPwr_Off.png", 88f, 91f, 116f, 88f);
-				DrawSapphireBaseImage(drawing, root, "button/grille_Off.png", 214f, 91f, 116f, 88f);
-				DrawSapphireBaseImage(drawing, root, "button/LeftAlley_off.png", 340f, 91f, 116f, 88f);
-				DrawSapphireBaseImage(drawing, root, "button/TakeDown_off.png", 466f, 91f, 116f, 88f);
-				DrawSapphireBaseImage(drawing, root, "button/RightAlley_Off.png", 592f, 91f, 116f, 88f);
-				DrawSapphireBaseImage(drawing, root, "button/mode1_Off.png", 718f, 91f, 116f, 88f);
-				DrawSapphireBaseImage(drawing, root, "button/mode2_Off.png", 844f, 91f, 116f, 88f);
-				DrawSapphireBaseImage(drawing, root, "button/mode3_Off.png", 970f, 91f, 116f, 88f);
-				DrawSapphireBaseImage(drawing, root, "ta/off.png", 76f, 494f, 401f, 88f);
-				DrawSapphireBaseImage(drawing, root, "button/Left_Arrow_Off.png", 502f, 496f, 165f, 86f);
-				DrawSapphireBaseImage(drawing, root, "button/Right_Arrow_Off.png", 704f, 496f, 165f, 86f);
-				DrawSapphireBaseImage(drawing, root, "button/Flash_Arrow_Off.png", 906f, 496f, 165f, 86f);
-				DrawSapphireBaseImage(drawing, root, "button/Man_Off.png", 742f, 224f, 222f, 105f);
-				DrawSapphireBaseImage(drawing, root, "button/Horn_Off.png", 742f, 337f, 222f, 105f);
-				bitmap.Save(outputPath, System.Drawing.Imaging.ImageFormat.Png);
-			}
-
-			return outputPath;
-		}
-
 		private static void DrawSapphireBaseImage(System.Drawing.Graphics drawing, string root, string relativePath, float x, float y, float width, float height)
 		{
 			string path = Path.Combine(root, relativePath.Replace('/', Path.DirectorySeparatorChar));
@@ -378,30 +369,67 @@ namespace DLSv2.UI
 		{
 			return new SapphireTextureSet
 			{
-				Base = GetTextureReference("__sapphire_base"),
-				MasterOn = GetTextureReference("Master_On"),
-				PowerOn = GetTextureReference("button/Pwr_On"),
-				GrilleOn = GetTextureReference("button/grille_on"),
-				LeftAlleyOn = GetTextureReference("button/LeftAlley_on"),
-				TakedownOn = GetTextureReference("button/TakeDown_On"),
-				RightAlleyOn = GetTextureReference("button/RightAlley_On"),
-				Mode1On = GetTextureReference("button/Mode1_ON"),
-				Mode2On = GetTextureReference("button/Mode2_On"),
-				Mode3On = GetTextureReference("button/Mode3_On") ?? GetTextureReference("button/Modfe3_On"),
-				SelectHf = GetTextureReference("button/Select_HF"),
-				SelectManual = GetTextureReference("button/Select_MAN"),
-				SelectT1 = GetTextureReference("button/Select_T1"),
-				SelectT2 = GetTextureReference("button/Select_T2"),
-				SelectT3 = GetTextureReference("button/Select_T3"),
-				TaLeft = GetAnimatedTextureReference("ta/ta_left"),
-				TaRight = GetAnimatedTextureReference("ta/ta_right"),
-				TaSplit = GetAnimatedTextureReference("ta/ta_diverge"),
-				TaWarn = GetAnimatedTextureReference("ta/center"),
-				TaLeftOn = GetTextureReference("button/Left_On"),
-				TaRightOn = GetTextureReference("button/Right_On"),
-				TaFlashOn = GetTextureReference("button/Flash_On"),
-				ManualOn = GetTextureReference("button/Man_on"),
-				HornOn = GetTextureReference("button/Horn_On")
+				Base = GetTextureReference("box"),
+				MasterOff = GetTextureReference("Master_Off"),
+				Master1 = GetTextureReference("Master_1"),
+				Master2 = GetTextureReference("Master_2"),
+				Master3 = GetTextureReference("Master_3"),
+				LeftAlleyOn = GetTextureReference("button/LA_On"),
+				TakedownOn = GetTextureReference("button/TKDN_On"),
+				RightAlleyOn = GetTextureReference("button/RA_On"),
+				OverrideOn = GetTextureReference("button/OVRRDE_On"),
+				Aux1On = GetTextureReference("button/AUX1_On"),
+				Aux2On = GetTextureReference("button/AUX2_On"),
+				LowPowerOn = GetTextureReference("button/LOWPWR_On"),
+				GunLockOn = GetTextureReference("button/GUNLCK_On"),
+				DialRadio = GetTextureReference("siren dial/RAD_On"),
+				DialPa = GetTextureReference("siren dial/PA_On"),
+				DialManual = GetTextureReference("siren dial/MAN_On"),
+				DialHandsFree = GetTextureReference("siren dial/HF_On"),
+				DialT1 = GetTextureReference("siren dial/T1_On"),
+				DialT2 = GetTextureReference("siren dial/T2_On"),
+				DialT3 = GetTextureReference("siren dial/T3_On"),
+				TaLeft = GetAnimatedTextureReference("ta/LEFT"),
+				TaRight = GetAnimatedTextureReference("ta/RIGHT"),
+				TaSplit = GetAnimatedTextureReference("ta/DIVERGE"),
+				TaLeftOn = GetTextureReference("button/LTA_On"),
+				TaRightOn = GetTextureReference("button/RTA_On"),
+				TaFlashOn = GetTextureReference("button/FLASH_On"),
+				ManualOn = GetTextureReference("button/MAN_On"),
+				HornOn = GetTextureReference("button/AH_On")
+			};
+		}
+
+		private static SmartControllerTextureSet CreateSmartControllerTextureSet()
+		{
+			return new SmartControllerTextureSet
+			{
+				Base = GetTextureReference("box"),
+				SwitchOff = GetTextureReference("Switch 1"),
+				SwitchStage1 = GetTextureReference("Switch 2"),
+				SwitchStage2 = GetTextureReference("Switch 3"),
+				SwitchStage3 = GetTextureReference("Switch 4"),
+				LrcoOn = GetTextureReference("button/LRCO"),
+				WarnOn = GetTextureReference("button/WARN"),
+				DimOn = GetTextureReference("button/DIM"),
+				FloodOn = GetTextureReference("button/FLOOD"),
+				StandbyOn = GetTextureReference("button/STBY"),
+				RadioOn = GetTextureReference("button/RADIO"),
+				PaOn = GetTextureReference("button/PA"),
+				WailOn = GetTextureReference("button/WAIL"),
+				YelpOn = GetTextureReference("button/YELP"),
+				ManualOn = GetTextureReference("button/MAN"),
+				HornOn = GetTextureReference("button/AH"),
+				RumblerOn = GetTextureReference("button/RMBLR"),
+				LeftAlleyOn = GetTextureReference("button/LA"),
+				TakedownOn = GetTextureReference("button/TKDN"),
+				RightAlleyOn = GetTextureReference("button/RA"),
+				TrunkOn = GetTextureReference("button/TRUNK"),
+				GunLockOn = GetTextureReference("button/GUNLOCK"),
+				TaLeft = GetAnimatedTextureReference("ta/LEFT"),
+				TaRight = GetAnimatedTextureReference("ta/RIGHT"),
+				TaSplit = GetAnimatedTextureReference("ta/DIV"),
+				TaWarn = GetAnimatedTextureReference("ta/WARN_v1") ?? GetAnimatedTextureReference("ta/WARN_v2")
 			};
 		}
 

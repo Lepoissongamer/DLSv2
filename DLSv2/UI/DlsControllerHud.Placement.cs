@@ -5,7 +5,6 @@ using System.Linq;
 using System.Windows.Forms;
 using DLSv2.Utils;
 using Rage;
-using Rage.Native;
 using RAGENativeUI;
 using RAGENativeUI.Elements;
 
@@ -82,7 +81,7 @@ namespace DLSv2.UI
 				string uiName;
 				try
 				{
-					uiName = Uri.UnescapeDataString(values[0]);
+					uiName = UiInstallation.GetReplacementUiName(Uri.UnescapeDataString(values[0]));
 				}
 				catch (UriFormatException)
 				{
@@ -153,7 +152,7 @@ namespace DLSv2.UI
 
 		private static string ReadHudUiSetting()
 		{
-			string raw = Settings.INI.ReadString(SettingsSection, HudUiKey, DefaultHudUi);
+			string raw = UiInstallation.GetReplacementUiName(Settings.INI.ReadString(SettingsSection, HudUiKey, DefaultHudUi));
 			return AvailableHudUis.Any((x) => string.Equals(x, raw, StringComparison.OrdinalIgnoreCase)) ? raw : DefaultHudUi;
 		}
 
@@ -209,8 +208,6 @@ namespace DLSv2.UI
 		{
 			if (IsPauseMenuActive())
 			{
-				mouseDragging = false;
-				mouseScaling = false;
 				return;
 			}
 
@@ -229,18 +226,12 @@ namespace DLSv2.UI
 
 			if (!editMode)
 			{
-				mouseDragging = false;
-				mouseScaling = false;
 				ProcessEditMenu();
 				return;
 			}
 
 			bool positionEditActive = IsPositionEditActive();
-			if (positionEditActive)
-			{
-				ActivatePlacementCursor();
-			}
-			bool changed = positionEditActive && ProcessPlacementMouse();
+			bool changed = false;
 			float moveStep = IsShiftDown() ? 8f : 2f;
 			float scaleStep = IsShiftDown() ? 0.04f : 0.01f;
 
@@ -292,7 +283,6 @@ namespace DLSv2.UI
 			ProcessEditMenu();
 			if (IsPositionEditActive())
 			{
-				ActivatePlacementCursor();
 				if (!hudVisible)
 				{
 					SetHudVisibility(true, true);
@@ -328,8 +318,6 @@ namespace DLSv2.UI
 			}
 
 			hudVisible = visible;
-			mouseDragging = false;
-			mouseScaling = false;
 			if (hudVisibilityItem != null && hudVisibilityItem.Checked != visible)
 			{
 				hudVisibilityItem.Checked = visible;
@@ -366,8 +354,8 @@ namespace DLSv2.UI
 			positionMenu = editMenuPool.AddSubMenu(editMenu, "Move Siren UI");
 			positionMenu.MouseControlsEnabled = false;
 			ConfigurePositionMenuControls();
-			UIMenuItem instructionsItem = new UIMenuItem("Arrows or left-drag: move | - / +: resize",
-				"You can also left-click and drag the Siren UI to move it. Right-click and drag to resize it.");
+			UIMenuItem instructionsItem = new UIMenuItem("Arrow keys: move | - / +: resize",
+				"Hold Shift to move or resize faster.");
 			instructionsItem.Enabled = false;
 			instructionsItem.Skipped = true;
 			positionMenu.AddItem(instructionsItem);
@@ -386,70 +374,6 @@ namespace DLSv2.UI
 			positionMenu.ResetKey(Common.MenuControls.Down);
 			positionMenu.ResetKey(Common.MenuControls.Left);
 			positionMenu.ResetKey(Common.MenuControls.Right);
-		}
-
-		private static void EnsurePlacementCursorLoaded()
-		{
-			if (placementCursorTexture != null || placementCursorLoadFailed)
-			{
-				return;
-			}
-
-			try
-			{
-				string selectedUiDirectory = FindTextureRoot();
-				DirectoryInfo uiRoot = string.IsNullOrEmpty(selectedUiDirectory)
-					? null
-					: Directory.GetParent(selectedUiDirectory);
-				string cursorPath = uiRoot == null
-					? null
-					: Path.Combine(uiRoot.FullName, "Common", "cursor.png");
-				if (string.IsNullOrEmpty(cursorPath) || !File.Exists(cursorPath))
-				{
-					placementCursorLoadFailed = true;
-					"DLS placement cursor texture was not found.".ToLog(LogLevel.ERROR);
-					return;
-				}
-
-				placementCursorTexture = Game.CreateTextureFromFile(cursorPath);
-			}
-			catch (Exception e)
-			{
-				placementCursorLoadFailed = true;
-				("Failed to load DLS placement cursor: " + e.Message).ToLog(LogLevel.ERROR);
-			}
-		}
-
-		private static void ActivatePlacementCursor()
-		{
-			EnsurePlacementCursorLoaded();
-			try
-			{
-				DisableCameraRotationForPlacement();
-				// Keep GTA's cursor coordinates active, but hide its cursor because the
-				// HUD renderer draws our cursor last so it always stays on top.
-				NativeFunction.Natives.SET_MOUSE_CURSOR_ACTIVE_THIS_FRAME();
-				NativeFunction.Natives.SET_MOUSE_CURSOR_SPRITE(0);
-				NativeFunction.Natives.SET_INPUT_EXCLUSIVE(2, (int)GameControl.CursorX);
-				NativeFunction.Natives.SET_INPUT_EXCLUSIVE(2, (int)GameControl.CursorY);
-			}
-			catch
-			{
-			}
-		}
-
-		private static void DisableCameraRotationForPlacement()
-		{
-			DisableCameraControl(GameControl.LookLeftRight);
-			DisableCameraControl(GameControl.LookUpDown);
-			DisableCameraControl(GameControl.ScaledLookLeftRight);
-			DisableCameraControl(GameControl.ScaledLookUpDown);
-		}
-
-		private static void DisableCameraControl(GameControl control)
-		{
-			NativeFunction.Natives.DISABLE_CONTROL_ACTION(0, (int)control, true);
-			NativeFunction.Natives.DISABLE_CONTROL_ACTION(1, (int)control, true);
 		}
 
 		private static void OnEditMenuCheckboxChange(UIMenu sender, UIMenuCheckboxItem checkboxItem, bool isChecked)
@@ -578,8 +502,17 @@ namespace DLSv2.UI
 			return UiInstallation.IsCoreSUi(selectedHudUi);
 		}
 
+		private static bool IsSmartControllerUi()
+		{
+			return UiInstallation.IsSmartControllerUi(selectedHudUi);
+		}
+
 		private static float GetHudTextureWidth()
 		{
+			if (IsSmartControllerUi())
+			{
+				return SmartControllerTextureWidth;
+			}
 			if (IsCoreSUi())
 			{
 				return CoreSTextureWidth;
@@ -593,6 +526,10 @@ namespace DLSv2.UI
 
 		private static float GetHudTextureHeight()
 		{
+			if (IsSmartControllerUi())
+			{
+				return SmartControllerTextureHeight;
+			}
 			if (IsCoreSUi())
 			{
 				return CoreSTextureHeight;
@@ -621,88 +558,11 @@ namespace DLSv2.UI
 				soundOffLayout = null;
 				coreSTextureSet = null;
 				coreSLayout = null;
+				smartControllerTextureSet = null;
+				smartControllerLayout = null;
 				placementNeedsClamp = true;
 				EnsureTexturesLoadedLocked();
 			}
-		}
-
-		private static bool ProcessPlacementMouse()
-		{
-			float mouseX;
-			float mouseY;
-			GetMousePosition(out mouseX, out mouseY);
-
-			bool leftDown = IsKeyHeld(Keys.LButton);
-			bool rightDown = IsKeyHeld(Keys.RButton);
-			bool changed = false;
-
-			if (leftDown && !mouseDragging && !mouseScaling && IsPointInsideHud(mouseX, mouseY))
-			{
-				mouseDragging = true;
-				lastMouseX = mouseX;
-				lastMouseY = mouseY;
-			}
-			if (rightDown && !mouseScaling && !mouseDragging && IsPointInsideHud(mouseX, mouseY))
-			{
-				mouseScaling = true;
-				lastMouseX = mouseX;
-				lastMouseY = mouseY;
-			}
-
-			if (!leftDown)
-			{
-				mouseDragging = false;
-			}
-			if (!rightDown)
-			{
-				mouseScaling = false;
-			}
-
-			if (mouseDragging)
-			{
-				hudX = GetResolvedHudX() + mouseX - lastMouseX;
-				hudY = GetResolvedHudY() + mouseY - lastMouseY;
-				changed = true;
-			}
-			if (mouseScaling)
-			{
-				hudScale = Clamp(hudScale + (mouseX - lastMouseX + lastMouseY - mouseY) * 0.003f, MinHudScale, MaxHudScale);
-				changed = true;
-			}
-
-			lastMouseX = mouseX;
-			lastMouseY = mouseY;
-			return changed;
-		}
-
-		private static bool IsPointInsideHud(float x, float y)
-		{
-			float left = GetResolvedHudX();
-			float top = GetResolvedHudY();
-			return x >= left && x <= left + GetHudTextureWidth() * hudScale && y >= top && y <= top + GetHudTextureHeight() * hudScale;
-		}
-
-		private static void GetMousePosition(out float x, out float y)
-		{
-			if (IsPositionEditActive())
-			{
-				try
-				{
-					x = NativeFunction.Natives.GET_CONTROL_NORMAL<float>(2, (int)GameControl.CursorX) * screenWidth;
-					y = NativeFunction.Natives.GET_CONTROL_NORMAL<float>(2, (int)GameControl.CursorY) * screenHeight;
-					return;
-				}
-				catch
-				{
-				}
-			}
-
-			System.Drawing.Point point = Cursor.Position;
-			Screen screen = Screen.PrimaryScreen;
-			float screenPixelWidth = screen != null ? screen.Bounds.Width : screenWidth;
-			float screenPixelHeight = screen != null ? screen.Bounds.Height : screenHeight;
-			x = point.X * (screenWidth / screenPixelWidth);
-			y = point.Y * (screenHeight / screenPixelHeight);
 		}
 
 		private static float GetResolvedHudX()

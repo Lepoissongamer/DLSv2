@@ -16,12 +16,14 @@ namespace DLSv2.UI
 	{
 		private const float TextureWidth = 1000f;
 		private const float TextureHeight = 400f;
-		private const float SapphireTextureWidth = 1173f;
-		private const float SapphireTextureHeight = 666f;
+		private const float SapphireTextureWidth = 1024f;
+		private const float SapphireTextureHeight = 537f;
 		private const float SoundOffTextureWidth = 1326f;
 		private const float SoundOffTextureHeight = 667f;
 		private const float CoreSTextureWidth = 1541f;
 		private const float CoreSTextureHeight = 815f;
+		private const float SmartControllerTextureWidth = 1300f;
+		private const float SmartControllerTextureHeight = 621f;
 		private const float DefaultHudWidth = 550f;
 		private const float DefaultHudHeight = 220f;
 		private const float PlacementVisibleEdge = 30f;
@@ -109,6 +111,16 @@ namespace DLSv2.UI
 		private static readonly string[] CorePinDropTokens = { "PINDROP" };
 		private static readonly string[] CoreFlashTokens = { "FLASH", "TAFLASH" };
 		private static readonly string[] CoreDviTokens = { "DVI", "DYNAMICVARIABLEINTENSITY" };
+		private static readonly string[] PaTokens = { "PA", "PUBLICADDRESS" };
+		private static readonly string[] OverrideTokens = { "OVRRDE", "OVERRIDE" };
+		private static readonly string[] LowPowerTokens = { "LOWPWR", "LOWPOWER" };
+		private static readonly string[] GunLockTokens = { "GUNLCK", "GUNLOCK", "GUNRELEASE" };
+		private static readonly string[] LrcoTokens = { "LRCO", "LEFTREARCUTOFF" };
+		private static readonly string[] WarningTokens = { "WARN", "WARNING" };
+		private static readonly string[] DimTokens = { "DIM", "DIMMER" };
+		private static readonly string[] FloodTokens = { "FLOOD", "FLOODLIGHT", "FLOODLIGHTS" };
+		private static readonly string[] RumblerTokens = { "RMBLR", "RUMBLER" };
+		private static readonly string[] TrunkTokens = { "TRUNK", "HATCH", "DECKLID" };
 
 		private static bool renderHooked;
 		private static bool texturesLoaded;
@@ -119,11 +131,8 @@ namespace DLSv2.UI
 		private static bool editKeyWasDown;
 		private static bool toggleKeyWasDown;
 		private static bool hudVisible = true;
-		private static bool mouseDragging;
-		private static bool mouseScaling;
 		private static bool savePending;
 		private static bool placementNeedsClamp = true;
-		private static bool placementCursorLoadFailed;
 		private static volatile bool shutdownRequested;
 		private static int stateDirty = 1;
 		private static bool headlightControlledByMode;
@@ -139,8 +148,6 @@ namespace DLSv2.UI
 		private static float lastMenuHudX = float.NaN;
 		private static float lastMenuHudY = float.NaN;
 		private static float lastMenuHudScale = float.NaN;
-		private static float lastMouseX;
-		private static float lastMouseY;
 		private static Keys editKey = Keys.F10;
 		private static Keys toggleKey = Keys.Oemcomma;
 		private static KeyModifier toggleModifier = KeyModifier.Control;
@@ -156,7 +163,6 @@ namespace DLSv2.UI
 		private static HudState currentState = new HudState();
 		private static Dictionary<string, Texture> textures = new Dictionary<string, Texture>(StringComparer.OrdinalIgnoreCase);
 		private static Dictionary<string, HudAnimation> animatedTextures = new Dictionary<string, HudAnimation>(StringComparer.OrdinalIgnoreCase);
-		private static Texture placementCursorTexture;
 		private static readonly Dictionary<string, HudTextureCache> textureCaches = new Dictionary<string, HudTextureCache>(StringComparer.OrdinalIgnoreCase);
 		private static SapphireTextureSet sapphireTextureSet;
 		private static SapphireLayout sapphireLayout;
@@ -164,6 +170,8 @@ namespace DLSv2.UI
 		private static SoundOffLayout soundOffLayout;
 		private static CoreSTextureSet coreSTextureSet;
 		private static CoreSLayout coreSLayout;
+		private static SmartControllerTextureSet smartControllerTextureSet;
+		private static SmartControllerLayout smartControllerLayout;
 
 		[DllImport("user32.dll")]
 		private static extern short GetAsyncKeyState(int vKey);
@@ -271,7 +279,17 @@ namespace DLSv2.UI
 				CoreArgesOn = ContainsAnyActive(activeLights, activeAudio, CoreArgesTokens),
 				CorePinDropOn = ContainsAnyActive(activeLights, activeAudio, CorePinDropTokens),
 				CoreFlashOn = ContainsAnyActive(activeLights, activeAudio, CoreFlashTokens),
-				CoreDviOn = ContainsAnyActive(activeLights, activeAudio, CoreDviTokens)
+				CoreDviOn = ContainsAnyActive(activeLights, activeAudio, CoreDviTokens),
+				PaOn = ContainsAnyActive(activeLights, activeAudio, PaTokens),
+				OverrideOn = ContainsAnyActive(activeLights, activeAudio, OverrideTokens),
+				LowPowerOn = ContainsAnyActive(activeLights, activeAudio, LowPowerTokens),
+				GunLockOn = ContainsAnyActive(activeLights, activeAudio, GunLockTokens),
+				LrcoOn = ContainsAnyActive(activeLights, activeAudio, LrcoTokens),
+				WarningOn = ContainsAnyActive(activeLights, activeAudio, WarningTokens),
+				DimOn = ContainsAnyActive(activeLights, activeAudio, DimTokens),
+				FloodOn = ContainsAnyActive(activeLights, activeAudio, FloodTokens),
+				RumblerOn = ContainsAnyActive(activeLights, activeAudio, RumblerTokens),
+				TrunkOn = ContainsAnyActive(activeLights, activeAudio, TrunkTokens)
 			};
 
 			lock (SyncRoot)
@@ -333,8 +351,6 @@ namespace DLSv2.UI
 			lock (SyncRoot)
 			{
 				currentState.Visible = false;
-				placementCursorTexture = null;
-				placementCursorLoadFailed = false;
 				textures = new Dictionary<string, Texture>(StringComparer.OrdinalIgnoreCase);
 				animatedTextures = new Dictionary<string, HudAnimation>(StringComparer.OrdinalIgnoreCase);
 				textureCaches.Clear();
@@ -344,6 +360,8 @@ namespace DLSv2.UI
 				soundOffLayout = null;
 				coreSTextureSet = null;
 				coreSLayout = null;
+				smartControllerTextureSet = null;
+				smartControllerLayout = null;
 				texturesLoaded = false;
 			}
 		}

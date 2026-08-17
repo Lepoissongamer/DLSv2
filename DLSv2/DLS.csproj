@@ -194,5 +194,8 @@
   <ItemGroup>
     <None Include="packages.config" />
   </ItemGroup>
+  <Target Name="RemoveRetiredSapphireRemakeUi" BeforeTargets="BeforeBuild">
+    <RemoveDir Directories="$(OutputPath)UI\Whelen CenCom Sapphire remake" />
+  </Target>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
 </Project>

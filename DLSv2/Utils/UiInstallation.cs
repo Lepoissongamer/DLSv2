@@ -10,7 +10,7 @@ namespace DLSv2.Utils
 	/// <summary>
 	/// Discovers compatible UI skins and validates the files needed by their renderer.
 	/// A future skin is picked up automatically when it follows a recognized
-	/// legacy, Sapphire, SoundOff, or Whelen Core-S asset layout.
+	/// legacy, Sapphire remake, SoundOff, Whelen Core-S, or Federal SmartController asset layout.
 	/// </summary>
 	internal static class UiInstallation
 	{
@@ -18,8 +18,9 @@ namespace DLSv2.Utils
 		private const string SapphireUi = "Whelen CenCom Sapphire";
 		private const string SoundOffUi = "SoundOff 400 Series";
 		private const string CoreSUi = "Whelen Core-S";
+		private const string SmartControllerUi = "Federal Signal SmartController Series B";
 
-		private static readonly string[] BuiltInUiNames = { OldDlsUi, SapphireUi, SoundOffUi, CoreSUi };
+		private static readonly string[] BuiltInUiNames = { OldDlsUi, SapphireUi, SoundOffUi, CoreSUi, SmartControllerUi };
 
 		private static readonly string[] LegacyLayerNames =
 		{
@@ -30,22 +31,24 @@ namespace DLSv2.Utils
 
 		private static readonly string[] SapphireRequiredFiles =
 		{
-			"box.png", "Master_Off.png", "Master_On.png",
-			"button/LowPwr_Off.png", "button/Pwr_On.png",
-			"button/grille_Off.png", "button/grille_on.png",
-			"button/LeftAlley_off.png", "button/LeftAlley_on.png",
-			"button/TakeDown_off.png", "button/TakeDown_On.png",
-			"button/RightAlley_Off.png", "button/RightAlley_On.png",
-			"button/mode1_Off.png", "button/Mode1_ON.png",
-			"button/mode2_Off.png", "button/Mode2_On.png",
-			"button/mode3_Off.png",
-			"button/Select_HF.png", "button/Select_MAN.png", "button/Select_T1.png",
-			"button/Select_T2.png", "button/Select_T3.png",
-			"button/Left_Arrow_Off.png", "button/Left_On.png",
-			"button/Right_Arrow_Off.png", "button/Right_On.png",
-			"button/Flash_Arrow_Off.png", "button/Flash_On.png",
-			"button/Man_Off.png", "button/Man_on.png", "button/Horn_Off.png", "button/Horn_On.png",
-			"ta/off.png", "ta/ta_left.gif", "ta/ta_right.gif", "ta/ta_diverge.gif", "ta/center.gif"
+			"box.png", "Master_Off.png", "Master_1.png", "Master_2.png", "Master_3.png",
+			"button/AH_On.png", "button/AUX1_On.png", "button/AUX2_On.png",
+			"button/FLASH_On.png", "button/GUNLCK_On.png", "button/LA_On.png",
+			"button/LOWPWR_On.png", "button/LTA_On.png", "button/MAN_On.png",
+			"button/OVRRDE_On.png", "button/RA_On.png", "button/RTA_On.png", "button/TKDN_On.png",
+			"siren dial/HF_On.png", "siren dial/MAN_On.png", "siren dial/PA_On.png",
+			"siren dial/RAD_On.png", "siren dial/T1_On.png", "siren dial/T2_On.png", "siren dial/T3_On.png",
+			"ta/DIVERGE.gif", "ta/LEFT.gif", "ta/RIGHT.gif"
+		};
+
+		private static readonly string[] SmartControllerRequiredFiles =
+		{
+			"box.png", "Switch 1.png", "Switch 2.png", "Switch 3.png", "Switch 4.png",
+			"button/AH.png", "button/DIM.png", "button/FLOOD.png", "button/GUNLOCK.png",
+			"button/LA.png", "button/LRCO.png", "button/MAN.png", "button/PA.png",
+			"button/RA.png", "button/RADIO.png", "button/RMBLR.png", "button/STBY.png",
+			"button/TKDN.png", "button/TRUNK.png", "button/WAIL.png", "button/WARN.png", "button/YELP.png",
+			"ta/DIV.gif", "ta/LEFT.gif", "ta/RIGHT.gif", "ta/WARN_v1.gif", "ta/WARN_v2.gif"
 		};
 
 		private static readonly string[] SoundOffRequiredFiles =
@@ -127,14 +130,16 @@ namespace DLSv2.Utils
 
 		internal static bool IsSapphireUi(string uiName)
 		{
-			if (IsSoundOffUi(uiName) || IsCoreSUi(uiName))
+			if (IsSoundOffUi(uiName) || IsCoreSUi(uiName) || IsSmartControllerUi(uiName))
 			{
 				return false;
 			}
 			string directory = FindUiDirectory(uiName);
 			if (directory != null)
 			{
-				return File.Exists(Path.Combine(directory, "box.png"));
+				return File.Exists(Path.Combine(directory, "box.png")) &&
+					File.Exists(Path.Combine(directory, "Master_1.png")) &&
+					File.Exists(Path.Combine(directory, "siren dial", "HF_On.png"));
 			}
 			return string.Equals(uiName, SapphireUi, StringComparison.OrdinalIgnoreCase);
 		}
@@ -165,6 +170,26 @@ namespace DLSv2.Utils
 					File.Exists(Path.Combine(directory, "button", "FURRY_On.png"));
 			}
 			return string.Equals(uiName, CoreSUi, StringComparison.OrdinalIgnoreCase);
+		}
+
+		internal static bool IsSmartControllerUi(string uiName)
+		{
+			string directory = FindUiDirectory(uiName);
+			if (directory != null)
+			{
+				return File.Exists(Path.Combine(directory, "box.png")) &&
+					File.Exists(Path.Combine(directory, "Switch 1.png")) &&
+					File.Exists(Path.Combine(directory, "button", "LRCO.png")) &&
+					File.Exists(Path.Combine(directory, "button", "RMBLR.png"));
+			}
+			return string.Equals(uiName, SmartControllerUi, StringComparison.OrdinalIgnoreCase);
+		}
+
+		internal static string GetReplacementUiName(string uiName)
+		{
+			return string.Equals(uiName, "Whelen CenCom Sapphire remake", StringComparison.OrdinalIgnoreCase)
+				? SapphireUi
+				: uiName;
 		}
 
 		internal static void ValidateUiFiles()
@@ -238,6 +263,15 @@ namespace DLSv2.Utils
 				return;
 			}
 
+			if (IsSmartControllerUi(uiName))
+			{
+				foreach (string relativePath in SmartControllerRequiredFiles)
+				{
+					AddIfMissing(directory, uiName, relativePath, missing);
+				}
+				return;
+			}
+
 			if (IsSoundOffUi(uiName))
 			{
 				foreach (string relativePath in SoundOffRequiredFiles)
@@ -256,17 +290,11 @@ namespace DLSv2.Utils
 				return;
 			}
 
-			if (File.Exists(Path.Combine(directory, "box.png")))
+			if (IsSapphireUi(uiName))
 			{
 				foreach (string relativePath in SapphireRequiredFiles)
 				{
 					AddIfMissing(directory, uiName, relativePath, missing);
-				}
-
-				if (!File.Exists(Path.Combine(directory, "button", "Mode3_On.png")) &&
-					!File.Exists(Path.Combine(directory, "button", "Modfe3_On.png")))
-				{
-					missing.Add("UI/" + uiName + "/button/Mode3_On.png (or Modfe3_On.png)");
 				}
 				return;
 			}

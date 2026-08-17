@@ -11,22 +11,7 @@ namespace DLSv2.UI
 			lock (SyncRoot)
 			{
 				RenderLocked(graphics);
-				DrawPlacementCursor(graphics);
 			}
-		}
-
-		private static void DrawPlacementCursor(Graphics graphics)
-		{
-			if (!IsPositionEditActive() || IsPauseMenuActive() || placementCursorTexture == null)
-			{
-				return;
-			}
-
-			float mouseX;
-			float mouseY;
-			GetMousePosition(out mouseX, out mouseY);
-			graphics.DrawTexture(placementCursorTexture, new Vector2(mouseX, mouseY), new Vector2(32f, 32f),
-				0f, 0f, 1f, 1f, 0f, new Vector2(0f, 0f));
 		}
 
 		private static void RenderLocked(Graphics graphics)
@@ -46,6 +31,12 @@ namespace DLSv2.UI
 			float y = GetResolvedHudY();
 			float width = GetHudTextureWidth() * hudScale;
 			float height = GetHudTextureHeight() * hudScale;
+
+			if (IsSmartControllerUi())
+			{
+				DrawSmartControllerHud(graphics, state, x, y, width, height);
+				return;
+			}
 
 			if (IsCoreSUi())
 			{
@@ -183,12 +174,22 @@ namespace DLSv2.UI
 			EnsureSapphireLayout(x, y, width, height);
 			DrawCachedTexture(graphics, sapphireTextureSet.Base, sapphireLayout.Base);
 
-			if (state.LightStage > 0)
+			Texture master = sapphireTextureSet.MasterOff;
+			if (state.LightStage == 1)
 			{
-				DrawCachedTexture(graphics, sapphireTextureSet.MasterOn, sapphireLayout.Master);
+				master = sapphireTextureSet.Master1;
 			}
+			else if (state.LightStage == 2)
+			{
+				master = sapphireTextureSet.Master2;
+			}
+			else if (state.LightStage >= 3)
+			{
+				master = sapphireTextureSet.Master3;
+			}
+			DrawCachedTexture(graphics, master, sapphireLayout.Master);
 			DrawSapphireTopButtons(graphics, state);
-			DrawSapphireSelector(graphics, state);
+			DrawSapphireSirenDial(graphics, state);
 			DrawSapphireTa(graphics, state);
 
 			if (state.ManualOn)
@@ -198,6 +199,67 @@ namespace DLSv2.UI
 			if (state.HornOn)
 			{
 				DrawCachedTexture(graphics, sapphireTextureSet.HornOn, sapphireLayout.Horn);
+			}
+		}
+
+		private static void DrawSmartControllerHud(Graphics graphics, HudState state, float x, float y, float width, float height)
+		{
+			if (smartControllerTextureSet == null)
+			{
+				return;
+			}
+
+			EnsureSmartControllerLayout(x, y, width, height);
+			DrawCachedTexture(graphics, smartControllerTextureSet.Base, smartControllerLayout.Base);
+
+			Texture switchTexture = smartControllerTextureSet.SwitchOff;
+			if (state.LightStage == 1)
+			{
+				switchTexture = smartControllerTextureSet.SwitchStage1;
+			}
+			else if (state.LightStage == 2)
+			{
+				switchTexture = smartControllerTextureSet.SwitchStage2;
+			}
+			else if (state.LightStage >= 3)
+			{
+				switchTexture = smartControllerTextureSet.SwitchStage3;
+			}
+			DrawCachedTexture(graphics, switchTexture, smartControllerLayout.Switch);
+
+			if (state.LrcoOn) DrawCachedTexture(graphics, smartControllerTextureSet.LrcoOn, smartControllerLayout.Lrco);
+			if (state.WarningOn || state.TrafficAdvisor == TrafficAdvisorState.Warn) DrawCachedTexture(graphics, smartControllerTextureSet.WarnOn, smartControllerLayout.Warn);
+			if (state.DimOn) DrawCachedTexture(graphics, smartControllerTextureSet.DimOn, smartControllerLayout.Dim);
+			if (state.FloodOn) DrawCachedTexture(graphics, smartControllerTextureSet.FloodOn, smartControllerLayout.Flood);
+			if (state.StandbyOn) DrawCachedTexture(graphics, smartControllerTextureSet.StandbyOn, smartControllerLayout.Standby);
+			if (state.CoreRadioOn) DrawCachedTexture(graphics, smartControllerTextureSet.RadioOn, smartControllerLayout.Radio);
+			if (state.PaOn) DrawCachedTexture(graphics, smartControllerTextureSet.PaOn, smartControllerLayout.Pa);
+			if (state.Siren == SirenDisplay.Wail) DrawCachedTexture(graphics, smartControllerTextureSet.WailOn, smartControllerLayout.Wail);
+			if (state.Siren == SirenDisplay.Yelp) DrawCachedTexture(graphics, smartControllerTextureSet.YelpOn, smartControllerLayout.Yelp);
+			if (state.ManualOn) DrawCachedTexture(graphics, smartControllerTextureSet.ManualOn, smartControllerLayout.Manual);
+			if (state.HornOn) DrawCachedTexture(graphics, smartControllerTextureSet.HornOn, smartControllerLayout.Horn);
+			if (state.RumblerOn || state.Ext1On || state.Ext2On) DrawCachedTexture(graphics, smartControllerTextureSet.RumblerOn, smartControllerLayout.Rumbler);
+			if (state.LeftAlleyOn) DrawCachedTexture(graphics, smartControllerTextureSet.LeftAlleyOn, smartControllerLayout.LeftAlley);
+			if (state.TakedownOn) DrawCachedTexture(graphics, smartControllerTextureSet.TakedownOn, smartControllerLayout.Takedown);
+			if (state.RightAlleyOn) DrawCachedTexture(graphics, smartControllerTextureSet.RightAlleyOn, smartControllerLayout.RightAlley);
+			if (state.TrunkOn) DrawCachedTexture(graphics, smartControllerTextureSet.TrunkOn, smartControllerLayout.Trunk);
+			if (state.GunLockOn) DrawCachedTexture(graphics, smartControllerTextureSet.GunLockOn, smartControllerLayout.GunLock);
+
+			if (state.TrafficAdvisor == TrafficAdvisorState.Left)
+			{
+				DrawCachedAnimation(graphics, smartControllerTextureSet.TaLeft, smartControllerLayout.TaDisplay);
+			}
+			else if (state.TrafficAdvisor == TrafficAdvisorState.Right)
+			{
+				DrawCachedAnimation(graphics, smartControllerTextureSet.TaRight, smartControllerLayout.TaDisplay);
+			}
+			else if (state.TrafficAdvisor == TrafficAdvisorState.Split)
+			{
+				DrawCachedAnimation(graphics, smartControllerTextureSet.TaSplit, smartControllerLayout.TaDisplay);
+			}
+			else if (state.TrafficAdvisor == TrafficAdvisorState.Warn)
+			{
+				DrawCachedAnimation(graphics, smartControllerTextureSet.TaWarn, smartControllerLayout.TaDisplay);
 			}
 		}
 
@@ -366,42 +428,46 @@ namespace DLSv2.UI
 
 		private static void DrawSapphireTopButtons(Graphics graphics, HudState state)
 		{
-			if (state.BlackoutOn) DrawCachedTexture(graphics, sapphireTextureSet.PowerOn, sapphireLayout.Power);
-			if (state.GrilleOn) DrawCachedTexture(graphics, sapphireTextureSet.GrilleOn, sapphireLayout.Grille);
 			if (state.LeftAlleyOn) DrawCachedTexture(graphics, sapphireTextureSet.LeftAlleyOn, sapphireLayout.LeftAlley);
 			if (state.TakedownOn) DrawCachedTexture(graphics, sapphireTextureSet.TakedownOn, sapphireLayout.Takedown);
 			if (state.RightAlleyOn) DrawCachedTexture(graphics, sapphireTextureSet.RightAlleyOn, sapphireLayout.RightAlley);
-			if (state.LightStage == 1) DrawCachedTexture(graphics, sapphireTextureSet.Mode1On, sapphireLayout.Mode1);
-			if (state.LightStage == 2) DrawCachedTexture(graphics, sapphireTextureSet.Mode2On, sapphireLayout.Mode2);
-			if (state.LightStage >= 3) DrawCachedTexture(graphics, sapphireTextureSet.Mode3On, sapphireLayout.Mode3);
+			if (state.OverrideOn || state.WigWagOn) DrawCachedTexture(graphics, sapphireTextureSet.OverrideOn, sapphireLayout.Override);
+			bool sirenActive = state.Siren != SirenDisplay.Off || state.Ext1On || state.Ext2On || state.ManualOn;
+			if (sirenActive) DrawCachedTexture(graphics, sapphireTextureSet.Aux1On, sapphireLayout.Aux1);
+			if (state.Ext2On) DrawCachedTexture(graphics, sapphireTextureSet.Aux2On, sapphireLayout.Aux2);
+			if (state.LowPowerOn || state.BlackoutOn) DrawCachedTexture(graphics, sapphireTextureSet.LowPowerOn, sapphireLayout.LowPower);
+			if (state.GunLockOn) DrawCachedTexture(graphics, sapphireTextureSet.GunLockOn, sapphireLayout.GunLock);
 		}
 
-		private static void DrawSapphireSelector(Graphics graphics, HudState state)
+		private static void DrawSapphireSirenDial(Graphics graphics, HudState state)
 		{
-			Texture selector = sapphireTextureSet.SelectHf;
-			System.Drawing.RectangleF selectorBounds = sapphireLayout.SelectHf;
-			if (state.ManualOn)
+			Texture dial = sapphireTextureSet.DialHandsFree;
+			if (state.CoreRadioOn)
 			{
-				selector = sapphireTextureSet.SelectManual;
-				selectorBounds = sapphireLayout.SelectManual;
+				dial = sapphireTextureSet.DialRadio;
+			}
+			else if (state.PaOn)
+			{
+				dial = sapphireTextureSet.DialPa;
+			}
+			else if (state.ManualOn)
+			{
+				dial = sapphireTextureSet.DialManual;
 			}
 			else if (state.Siren == SirenDisplay.Wail)
 			{
-				selector = sapphireTextureSet.SelectT1;
-				selectorBounds = sapphireLayout.SelectT1;
+				dial = sapphireTextureSet.DialT1;
 			}
 			else if (state.Siren == SirenDisplay.Yelp)
 			{
-				selector = sapphireTextureSet.SelectT2;
-				selectorBounds = sapphireLayout.SelectT2;
+				dial = sapphireTextureSet.DialT2;
 			}
 			else if (state.Siren == SirenDisplay.Ext1 || state.Siren == SirenDisplay.Ext2)
 			{
-				selector = sapphireTextureSet.SelectT3;
-				selectorBounds = sapphireLayout.SelectT3;
+				dial = sapphireTextureSet.DialT3;
 			}
 
-			DrawCachedTexture(graphics, selector, selectorBounds);
+			DrawCachedTexture(graphics, dial, sapphireLayout.SirenDial);
 		}
 
 		private static void DrawSapphireTa(Graphics graphics, HudState state)
@@ -424,7 +490,6 @@ namespace DLSv2.UI
 			}
 			else if (state.TrafficAdvisor == TrafficAdvisorState.Warn)
 			{
-				DrawCachedAnimation(graphics, sapphireTextureSet.TaWarn, sapphireLayout.TaDisplay);
 				DrawCachedTexture(graphics, sapphireTextureSet.TaFlashOn, sapphireLayout.TaFlashButton);
 			}
 		}
@@ -467,6 +532,17 @@ namespace DLSv2.UI
 			float scaleX = width / CoreSTextureWidth;
 			float scaleY = height / CoreSTextureHeight;
 			coreSLayout = new CoreSLayout(x, y, width, height, scaleX, scaleY);
+		}
+
+		private static void EnsureSmartControllerLayout(float x, float y, float width, float height)
+		{
+			if (smartControllerLayout != null && smartControllerLayout.Matches(x, y, width, height))
+			{
+				return;
+			}
+			float scaleX = width / SmartControllerTextureWidth;
+			float scaleY = height / SmartControllerTextureHeight;
+			smartControllerLayout = new SmartControllerLayout(x, y, width, height, scaleX, scaleY);
 		}
 
 		private static void EnsureSoundOffLayout(float x, float y, float width, float height)
